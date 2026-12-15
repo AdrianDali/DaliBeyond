@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Tab, Tabs,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import { AnimatePresence, motion as m } from 'motion/react';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined';
@@ -14,6 +16,7 @@ import toast from 'react-hot-toast';
 
 import { staffApi } from '../../../api/staff';
 import { ErrorState } from '../../../components/ui';
+import { duration, ease, spring, variants } from '../../../theme/motion';
 import { focusRing, fonts, palette, radius, status as tones, tabular, transition, type } from '../../../theme/tokens';
 import { formatDateTime, timeAgo } from '../../../utils/format';
 import EmptyState from '../components/EmptyState';
@@ -25,6 +28,8 @@ import { useStaffBadges } from '../StaffBadges';
 import { useStaffData, useUrlFilters } from '../useStaffData';
 
 const UNDO_MS = 5000;
+/** Tiempo que se ve la confirmación "Aprobado" antes de que el compromiso salga de la lista. */
+const CONFIRM_MS = 650;
 const VIEW_KEY = 'beyond.staff.moderationView';
 
 /**
@@ -39,7 +44,9 @@ export default function ModerationPage() {
   const [view, setView] = useState(() => readView());
   const [hidden, setHidden] = useState(() => new Set());
   const [busy, setBusy] = useState(null);
+  const [resolved, setResolved] = useState(() => new Map());
   const [confirmWithdraw, setConfirmWithdraw] = useState(null);
+  const [preview, setPreview] = useState(null);
   const { refreshBadges } = useStaffBadges();
   const timers = useRef(new Map());
 
@@ -90,11 +97,38 @@ export default function ModerationPage() {
     }
   }, [removeLocally, refreshBadges]);
 
+  /**
+   * Aprobar: 1) el botón muestra que se está enviando; 2) solo cuando el servidor acepta, el
+   * compromiso se marca "Aprobado"; 3) un instante después sale de la lista y los contadores
+   * se actualizan. Si falla, se queda donde estaba y el aviso ofrece reintentar.
+   */
   const approve = async (item) => {
     setBusy(item.id);
-    const ok = await commit(item, 'APPROVED');
-    setBusy(null);
-    if (ok) toast.success('Aprobado: ya aparece en el muro');
+    try {
+      await staffApi.moderate(item.id, 'APPROVED');
+      setResolved((current) => new Map(current).set(item.id, 'APPROVED'));
+      window.setTimeout(() => {
+        removeLocally(item, 'APPROVED');
+        setResolved((current) => {
+          const copy = new Map(current);
+          copy.delete(item.id);
+          return copy;
+        });
+      }, CONFIRM_MS);
+      refreshBadges();
+      toast.success(item.status === 'REJECTED' ? 'Aprobado: ahora aparece en el muro' : 'Aprobado: ya aparece en el muro');
+    } catch (err) {
+      toast.error((t) => (
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+          <span>{err.message || 'No se pudo aprobar.'}</span>
+          <Button size="small" onClick={() => { toast.dismiss(t.id); approve(item); }} sx={{ color: palette.mint, minHeight: 28 }}>
+            Reintentar
+          </Button>
+        </Stack>
+      ), { id: `approve-${item.id}`, duration: 8000 });
+    } finally {
+      setBusy(null);
+    }
   };
 
   const undo = (id) => {
@@ -153,7 +187,7 @@ export default function ModerationPage() {
   const counts = data?.counts || {};
   const hiddenHere = results.filter((r) => hidden.has(r.id)).length;
   const countFor = (key) => Math.max(0, (counts[key] || 0) - (key === tab ? hiddenHere : 0));
-  const actions = { approve, reject, withdraw: setConfirmWithdraw, busy };
+  const actions = { approve, reject, withdraw: setConfirmWithdraw, preview: setPreview, busy, resolved };
 
   return (
     <>
@@ -205,15 +239,29 @@ export default function ModerationPage() {
                   minHeight={280} />
               )}
             </Paper>
-          ) : view === 'list' ? (
-            <Paper component="ul" aria-label="Compromisos" sx={{ m: 0, p: 0, listStyle: 'none', overflow: 'hidden' }}>
-              {visible.map((item) => <ModerationRow key={item.id} item={item} {...actions} />)}
-            </Paper>
           ) : (
-            <Box component="ul" aria-label="Compromisos" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.5,
-              gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
-              {visible.map((item) => <ModerationCard key={item.id} item={item} {...actions} />)}
-            </Box>
+            // Lista ↔ tarjetas: fundido corto entre vistas. Dentro, cada compromiso entra escalonado
+            // la primera vez y sale deslizándose cuando se resuelve; el resto se reacomoda sin saltos.
+            <AnimatePresence mode="wait" initial={false}>
+              <m.div key={`${view}-${tab}`} variants={variants.fade} initial="hidden" animate="show" exit="exit">
+                {view === 'list' ? (
+                  <Paper component={m.ul} variants={variants.stagger} initial="hidden" animate="show" aria-label="Compromisos"
+                    sx={{ m: 0, p: 0, listStyle: 'none', overflow: 'hidden' }}>
+                    <AnimatePresence initial={false}>
+                      {visible.map((item) => <ModerationRow key={item.id} item={item} {...actions} />)}
+                    </AnimatePresence>
+                  </Paper>
+                ) : (
+                  <Box component={m.ul} variants={variants.stagger} initial="hidden" animate="show" aria-label="Compromisos"
+                    sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.5,
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))' }}>
+                    <AnimatePresence initial={false}>
+                      {visible.map((item) => <ModerationCard key={item.id} item={item} {...actions} />)}
+                    </AnimatePresence>
+                  </Box>
+                )}
+              </m.div>
+            </AnimatePresence>
           )}
 
       {ready && visible.length > 0 && tab === 'PENDING' && (
@@ -221,6 +269,8 @@ export default function ModerationPage() {
           Atajos: con un compromiso enfocado, <Kbd>A</Kbd> aprueba y <Kbd>R</Kbd> rechaza.
         </Typography>
       )}
+
+      <WallPreview item={preview} onClose={() => setPreview(null)} />
 
       <Dialog open={Boolean(confirmWithdraw)} onClose={() => setConfirmWithdraw(null)} maxWidth="xs" fullWidth>
         <DialogTitle>¿Retirar del muro?</DialogTitle>
@@ -256,14 +306,32 @@ function Kbd({ children }) {
   );
 }
 
-function Actions({ item, approve, reject, withdraw, busy, stretch = false }) {
-  const disabled = busy === item.id;
+function Actions({ item, approve, reject, withdraw, preview, busy, resolved, stretch = false }) {
+  const sending = busy === item.id;
+  const done = resolved.get(item.id);
+  const disabled = sending || Boolean(done);
   const sx = stretch ? { flex: 1 } : {};
+  if (done === 'APPROVED') {
+    return (
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0, minHeight: 32, color: palette.mint }} role="status">
+        <m.span initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.indicator} style={{ display: 'flex' }}>
+          <CheckRoundedIcon fontSize="small" />
+        </m.span>
+        <Typography variant="body2" sx={{ fontWeight: 600, color: 'inherit' }}>Aprobado · en el muro</Typography>
+      </Stack>
+    );
+  }
   return (
-    <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+    <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'center' }}>
+      <Tooltip title="Vista previa en el muro">
+        <IconButton size="small" onClick={() => preview(item)} aria-label="Vista previa en el muro" disabled={disabled}>
+          <VisibilityOutlinedIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
       {item.status !== 'APPROVED' && (
-        <Button variant="bone" size="small" startIcon={<CheckRoundedIcon />} disabled={disabled} onClick={() => approve(item)} sx={sx}>
-          Aprobar
+        <Button variant="bone" size="small" disabled={disabled} onClick={() => approve(item)} sx={{ ...sx, minWidth: 104 }}
+          startIcon={sending ? <CircularProgress size={14} sx={{ color: 'inherit' }} /> : <CheckRoundedIcon />}>
+          {sending ? 'Aprobando…' : 'Aprobar'}
         </Button>
       )}
       {item.status === 'PENDING' && (
@@ -279,8 +347,8 @@ function Actions({ item, approve, reject, withdraw, busy, stretch = false }) {
 }
 
 /** Atajos de teclado sobre el compromiso enfocado. */
-const shortcuts = (item, { approve, reject, busy }) => (event) => {
-  if (event.target !== event.currentTarget || busy === item.id || item.status !== 'PENDING') return;
+const shortcuts = (item, { approve, reject, busy, resolved }) => (event) => {
+  if (event.target !== event.currentTarget || busy === item.id || resolved.has(item.id) || item.status !== 'PENDING') return;
   const key = event.key.toLowerCase();
   if (key === 'a') { event.preventDefault(); approve(item); }
   if (key === 'r') { event.preventDefault(); reject(item); }
@@ -306,16 +374,31 @@ function PublicAs({ item }) {
   );
 }
 
+const approvedTint = { backgroundColor: tones.success.bg, boxShadow: `inset 3px 0 0 ${palette.mint}` };
+
+/** Al salir, la fila se desliza y colapsa su alto: las de abajo suben sin saltar. */
+const rowMotion = {
+  variants: {
+    hidden: { opacity: 0, y: 8 },
+    show: { opacity: 1, y: 0, height: 'auto', transition: { duration: duration.state, ease: ease.out } },
+    exit: { opacity: 0, x: 32, height: 0, paddingTop: 0, paddingBottom: 0,
+      transition: { duration: duration.layout, ease: ease.in, height: { delay: 0.12, duration: duration.state } } },
+  },
+  initial: 'hidden', animate: 'show', exit: 'exit', layout: 'position',
+};
+
 function ModerationRow({ item, ...actions }) {
+  const approved = actions.resolved.get(item.id) === 'APPROVED';
   return (
-    <Box component="li" tabIndex={0} onKeyDown={shortcuts(item, actions)}
+    <Box component={m.li} {...rowMotion} tabIndex={0} onKeyDown={shortcuts(item, actions)}
       aria-label={`Compromiso de ${item.participant || 'invitado'}: ${item.body}`}
       sx={{
         display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: { xs: 1.5, md: 3 }, alignItems: { md: 'center' },
-        px: 2.5, py: 2, borderBottom: `1px solid ${palette.divider}`, transition: transition(),
+        px: 2.5, py: 2, borderBottom: `1px solid ${palette.divider}`, overflow: 'hidden',
+        transition: transition(['background-color', 'box-shadow']),
         '&:last-of-type': { borderBottom: 0 }, '&:hover': { backgroundColor: palette.surfaceAlt },
         '&:focus-visible': { ...focusRing, outlineOffset: -2 },
-        animation: 'rowIn 180ms ease-out', '@keyframes rowIn': { from: { opacity: 0 }, to: { opacity: 1 } },
+        ...(approved && { ...approvedTint, '&:hover': approvedTint }),
       }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ fontSize: type.bodyLg, lineHeight: 1.5, mb: 0.75, overflowWrap: 'anywhere' }}>“{item.body}”</Typography>
@@ -331,10 +414,15 @@ function ModerationRow({ item, ...actions }) {
 }
 
 function ModerationCard({ item, ...actions }) {
+  const approved = actions.resolved.get(item.id) === 'APPROVED';
   return (
-    <Paper component="li" tabIndex={0} onKeyDown={shortcuts(item, actions)}
+    <Paper component={m.li} variants={variants.listItem} initial="hidden" animate="show"
+      exit={{ opacity: 0, scale: 0.96, transition: { duration: duration.state, ease: ease.in } }} layout transition={spring.layout}
+      tabIndex={0} onKeyDown={shortcuts(item, actions)}
       aria-label={`Compromiso de ${item.participant || 'invitado'}: ${item.body}`}
-      sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, '&:focus-visible': focusRing }}>
+      sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, '&:focus-visible': focusRing,
+        transition: transition(['background-color', 'border-color']),
+        ...(approved && { backgroundColor: tones.success.bg, borderColor: tones.success.border }) }}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <StatusBadge map={FEEDBACK_STATUS} value={item.status} />
         <Typography variant="caption" sx={{ color: palette.textMuted }}>{timeAgo(item.created_at)}</Typography>
@@ -348,5 +436,34 @@ function ModerationCard({ item, ...actions }) {
       </Box>
       <Actions item={item} {...actions} stretch />
     </Paper>
+  );
+}
+
+/** Cómo se verá en la pantalla del muro: mismo estilo y el autor ya calculado según su preferencia. */
+function WallPreview({ item, onClose }) {
+  return (
+    <Dialog open={Boolean(item)} onClose={onClose} maxWidth="sm" fullWidth aria-labelledby="wall-preview-title">
+      <DialogTitle id="wall-preview-title">Vista previa en el muro</DialogTitle>
+      {item && (
+        <DialogContent>
+          <Box sx={{ p: 3, borderRadius: `${radius.xl}px`, border: '1px solid rgba(94,220,151,0.35)',
+            background: `linear-gradient(135deg, ${palette.surfaceSelected}, ${palette.bg})` }}>
+            <Typography sx={{ fontSize: '0.6875rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint, mb: 1.5 }}>
+              Nuevo compromiso
+            </Typography>
+            <Typography component="blockquote" sx={{ m: 0, fontSize: '1.375rem', lineHeight: 1.3, fontWeight: 500, overflowWrap: 'anywhere' }}>
+              “{item.body}”
+            </Typography>
+            <Typography sx={{ mt: 2, color: palette.mint, fontWeight: 600 }}>{item.author}</Typography>
+          </Box>
+          <Typography variant="caption" component="p" sx={{ color: palette.textMuted, mt: 1.5 }}>
+            Se publica {DISPLAY_MODE[item.display_mode]?.toLowerCase() || 'como lo eligió el invitado'}, según lo que eligió al enviarlo.
+          </Typography>
+        </DialogContent>
+      )}
+      <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        <Button onClick={onClose} sx={{ color: palette.textSecondary }}>Cerrar</Button>
+      </DialogActions>
+    </Dialog>
   );
 }
