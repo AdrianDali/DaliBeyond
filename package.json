@@ -1,0 +1,43 @@
+{
+  "name": "beyond-rennueva-front",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Front de Beyond 2027 (Rennueva): app del invitado, pantallas del evento y panel de staff.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@mui/x-charts": "^9.19.0",
+    "axios": "^1.22.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hot-toast": "^2.6.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}
