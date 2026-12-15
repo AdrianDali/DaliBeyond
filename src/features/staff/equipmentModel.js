@@ -5,10 +5,24 @@ import { connectionState } from './labels';
 export const ATTENTION = ['OFFLINE', 'UNSTABLE', 'NEVER', 'UNCONFIGURED'];
 
 /**
+ * Severidad de una incidencia. Un equipo apagado durante la preparación (antes de abrir o ya
+ * cerrado el evento) es una advertencia; durante el evento es crítico. Si no se conoce la etapa,
+ * se asume el evento en curso: es el caso más exigente.
+ */
+export function severityOf(state, stage = 'LIVE') {
+  const live = stage === 'LIVE' || !stage;
+  if (state === 'OFFLINE' || state === 'NEVER') return live ? 'critical' : 'warning';
+  if (state === 'UNSTABLE' || state === 'UNCONFIGURED') return live ? 'warning' : 'info';
+  return 'info';
+}
+
+export const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 };
+
+/**
  * Deriva, a partir de GET /staff/equipment/ y la hora del servidor, el estado de cada ESP32,
  * estación y pantalla, el resumen superior y la lista de incidencias. Sin efectos: se prueba aparte.
  */
-export function buildEquipmentModel(data, now) {
+export function buildEquipmentModel(data, now, stage = 'LIVE') {
   const stations = data.stations.map((s) => {
     const devices = s.devices.map((d) => ({
       ...d, state: connectionState({ online: d.online, lastSeenAt: d.last_seen_at, isActive: d.is_active && s.is_active, serverNow: now }),
@@ -33,17 +47,24 @@ export function buildEquipmentModel(data, now) {
   const incidents = [];
   stations.forEach((s) => {
     if (s.state === 'UNCONFIGURED') {
-      incidents.push({ key: `st-${s.code}`, station: s.code, target: s.name, state: 'UNCONFIGURED', detail: 'Estación activa sin ESP32 asignado' });
+      incidents.push({ key: `st-${s.code}`, kind: 'station', station: s.code, target: s.name, state: 'UNCONFIGURED',
+        detail: 'Estación activa sin ESP32 asignado' });
     }
     s.devices.filter((d) => ATTENTION.includes(d.state)).forEach((d) => incidents.push({
-      key: `dev-${d.code}`, station: s.code, target: d.code, mono: true, state: d.state,
+      key: `dev-${d.code}`, kind: 'device', station: s.code, target: d.code, mono: true, state: d.state,
       detail: d.last_seen_at ? `Último reporte ${timeAgo(d.last_seen_at, now)} (${formatTime(d.last_seen_at)})` : 'Nunca ha reportado',
     }));
   });
   screens.filter((sc) => ATTENTION.includes(sc.state)).forEach((sc) => incidents.push({
-    key: `scr-${sc.code}`, station: sc.station, target: sc.name, state: sc.state,
+    key: `scr-${sc.code}`, kind: 'screen', station: sc.station, target: sc.name, state: sc.state,
     detail: sc.last_seen_at ? `Último reporte ${timeAgo(sc.last_seen_at, now)}` : 'Nunca se ha abierto',
   }));
+
+  incidents.forEach((incident) => {
+    incident.severity = severityOf(incident.state, stage);
+  });
+  // Lo crítico primero; dentro de cada severidad se respeta el orden de las estaciones.
+  incidents.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 
   return {
     stations, screens, incidents,

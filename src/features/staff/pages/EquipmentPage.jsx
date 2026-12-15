@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Box, Button, IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
@@ -9,25 +9,33 @@ import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import MemoryRoundedIcon from '@mui/icons-material/MemoryRounded';
 import PauseRoundedIcon from '@mui/icons-material/PauseRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
-import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
 import SensorsOffRoundedIcon from '@mui/icons-material/SensorsOffRounded';
 import NfcRoundedIcon from '@mui/icons-material/NfcRounded';
+import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
+import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
+import { useLocation } from 'react-router-dom';
 
 import { staffApi } from '../../../api/staff';
+import AnimatedNumber from '../../../components/motion/AnimatedNumber';
 import { ErrorState } from '../../../components/ui';
 import { usePolling } from '../../../hooks/usePolling';
-import { fonts, palette, radius, stationColors, status as tones, tabular, type } from '../../../theme/tokens';
+import { useValueChange } from '../../../hooks/useValueChange';
+import { flash } from '../../../theme/motion';
+import { fonts, motion, palette, radius, stationColors, status as tones, tabular, type } from '../../../theme/tokens';
 import { formatTime, timeAgo } from '../../../utils/format';
 import EmptyState from '../components/EmptyState';
+import IncidentPanel from '../components/equipment/IncidentPanel';
+import Topology from '../components/equipment/Topology';
 import PageHeader from '../components/PageHeader';
 import SectionCard from '../components/SectionCard';
 import { CardGridSkeleton } from '../components/Skeletons';
 import StatusBadge from '../components/StatusBadge';
-import { CONNECTION, EXPERIENCE_TYPE, INTERACTION_ISSUES, INTERACTION_STATUS } from '../labels';
 import { buildEquipmentModel } from '../equipmentModel';
+import { eventStage } from '../eventStage';
+import { CONNECTION, EXPERIENCE_TYPE, INTERACTION_ISSUES, INTERACTION_STATUS } from '../labels';
 import { useStaffAuth } from '../StaffAuth';
-import { useStaffData } from '../useStaffData';
+import { useStaffData, useUrlFilters } from '../useStaffData';
 
 const FEED_LIMIT = 120;
 const SCREEN_KIND = { COLLECTIVE_WALL: 'Muro colectivo', SCENE: 'Escenas del Challenge' };
@@ -47,13 +55,26 @@ function useServerNow(data) {
 }
 
 const loadEquipment = () => staffApi.equipment().then((d) => ({ ...d, receivedAt: Date.now() }));
+/** Solo para saber la etapa del evento (preparación / en curso). Se consulta una vez. */
+const loadEvent = () => staffApi.dashboard().then((d) => ({ event: d.event, server_time: d.server_time }));
 
-/** Centro de operaciones: estado de cada ESP32 y pantalla, incidencias y bitácora en vivo. */
+/** Centro de operaciones: estado de cada ESP32 y pantalla, incidencias, topología y bitácora en vivo. */
 export default function EquipmentPage() {
   const { data, error, loading, reload, updatedAt } = useStaffData(loadEquipment, [], { interval: 10000 });
+  const { data: eventInfo } = useStaffData(loadEvent, []);
+  const [filters, setFilters] = useUrlFilters({ vista: 'tarjetas' });
+  const location = useLocation();
   const now = useServerNow(data);
+  const stage = eventInfo ? eventStage(eventInfo.event, eventInfo.server_time) : null;
 
-  const model = useMemo(() => (data ? buildEquipmentModel(data, now) : null), [data, now]);
+  const model = useMemo(() => (data ? buildEquipmentModel(data, now, stage?.key) : null), [data, now, stage?.key]);
+
+  // Enlaces con ancla (#M01, #incidencias, #pantallas, #lecturas) desde el tablero o la paleta.
+  const target = location.hash.slice(1);
+  useEffect(() => {
+    if (!data || !target) return;
+    document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [data, target, location.key]);
 
   if (loading && !data) {
     return <><PageHeader title="Monolitos y pantallas" /><CardGridSkeleton count={6} min={200} /></>;
@@ -61,62 +82,65 @@ export default function EquipmentPage() {
   if (error && !data) return <ErrorState error={error} onRetry={reload} minHeight="60vh" />;
 
   const { summary, stations, screens, incidents } = model;
+  const locate = (incident) => {
+    const id = incident.kind === 'screen' ? 'pantallas' : incident.station;
+    if (filters.vista !== 'tarjetas') setFilters({ vista: 'tarjetas' });
+    window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
+
   return (
     <>
       <PageHeader
         title="Monolitos y pantallas"
         description="Estado de cada ESP32 y de las pantallas según su último reporte al servidor. Los ESP32 reportan cada 60 s."
-        meta={updatedAt && (
-          <Typography variant="caption" sx={{ color: palette.textMuted }}>
-            Última sincronización {formatTime(new Date(updatedAt).toISOString())} · se actualiza cada 10 s
-          </Typography>
+        meta={(
+          <>
+            {stage && <StatusBadge tone={stage.tone} label={`Evento: ${stage.label.toLowerCase()}`} title={stage.note} />}
+            {updatedAt && (
+              <Typography variant="caption" sx={{ color: palette.textMuted }}>
+                Última sincronización {formatTime(new Date(updatedAt).toISOString())} · se actualiza cada 10 s
+              </Typography>
+            )}
+          </>
+        )}
+        actions={(
+          <ToggleButtonGroup exclusive size="small" value={filters.vista} onChange={(_, v) => v && setFilters({ vista: v })} aria-label="Vista">
+            <ToggleButton value="tarjetas"><GridViewRoundedIcon sx={{ fontSize: 18, mr: 0.75 }} />Tarjetas</ToggleButton>
+            <ToggleButton value="topologia"><HubOutlinedIcon sx={{ fontSize: 18, mr: 0.75 }} />Topología</ToggleButton>
+          </ToggleButtonGroup>
         )}
       />
 
       <Box sx={{ display: 'grid', gap: 1.5, mb: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' } }}>
-        <SummaryTile label="Monolitos en línea" value={`${summary.devicesUp} de ${summary.devices}`}
+        <SummaryTile label="Monolitos en línea" value={summary.devicesUp} total={summary.devices}
           tone={summary.devices === 0 ? 'neutral' : summary.devicesDown ? 'danger' : 'success'}
           note={summary.devices === 0 ? 'Sin ESP32 registrados' : summary.devicesDown ? `${summary.devicesDown} desconectados` : 'Todos reportando'} />
         <SummaryTile label="Conexión inestable" value={summary.unstable} tone={summary.unstable ? 'warning' : 'success'}
           note="Perdieron al menos un heartbeat" />
-        <SummaryTile label="Pantallas en línea" value={`${summary.screensUp} de ${summary.screens}`}
+        <SummaryTile label="Pantallas en línea" value={summary.screensUp} total={summary.screens}
           tone={summary.screens === 0 ? 'neutral' : summary.screensUp < summary.screens ? 'danger' : 'success'}
           note={summary.screensUp < summary.screens ? `${summary.screens - summary.screensUp} sin reportar` : 'Todas reportando'} />
-        <SummaryTile label="Incidencias de equipos" value={incidents.length} tone={incidents.length ? 'danger' : 'success'}
-          note={incidents.length ? 'Revisa la lista de abajo' : 'Sin incidencias'} />
+        <SummaryTile label="Incidencias de equipos" value={incidents.length}
+          tone={incidents.some((i) => i.severity === 'critical') ? 'danger' : incidents.length ? 'warning' : 'success'}
+          note={incidents.length ? 'Detalle debajo' : 'Sin incidencias'} />
       </Box>
 
-      {incidents.length > 0 && (
-        <Paper role="alert" sx={{ mb: 2, borderColor: tones.danger.border, backgroundColor: tones.danger.bg, overflow: 'hidden' }}>
-          <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', px: 2, py: 1.25 }}>
-            <ReportProblemOutlinedIcon sx={{ color: tones.danger.fg, fontSize: 20 }} />
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {incidents.length === 1 ? '1 equipo requiere atención' : `${incidents.length} equipos requieren atención`}
-            </Typography>
-          </Stack>
-          <Box component="ul" sx={{ m: 0, px: 2, pb: 1.25, pt: 0, listStyle: 'none' }}>
-            {incidents.map((incident) => (
-              <Stack component="li" key={incident.key} direction="row" spacing={1.5} sx={{ alignItems: 'center', py: 0.5 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, width: 44, color: stationColors[incident.station] || palette.text }}>
-                  {incident.station || '—'}
-                </Typography>
-                <Typography variant="body2" sx={{ fontFamily: incident.mono ? fonts.mono : undefined, fontSize: type.small }}>
-                  {incident.target}
-                </Typography>
-                <StatusBadge map={CONNECTION} value={incident.state} />
-                <Typography variant="caption" sx={{ color: palette.textSecondary }}>{incident.detail}</Typography>
-              </Stack>
-            ))}
-          </Box>
-        </Paper>
+      <IncidentPanel incidents={incidents} stageLabel={stage?.label} onLocate={locate} />
+
+      {filters.vista === 'topologia' ? (
+        <SectionCard title="Topología" subtitle="Cómo se conectan los monolitos y las pantallas con el servidor, según su último reporte" sx={{ mb: 2 }}>
+          <Topology stations={stations} screens={screens} now={now} />
+        </SectionCard>
+      ) : (
+        <Box sx={{ display: 'grid', gap: 1.5, mb: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
+          {stations.map((station) => (
+            <StationCard key={station.code} station={station} now={now} targeted={target === station.code} targetKey={location.key} />
+          ))}
+        </Box>
       )}
 
-      <Box sx={{ display: 'grid', gap: 1.5, mb: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
-        {stations.map((station) => <StationCard key={station.code} station={station} now={now} />)}
-      </Box>
-
       <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', lg: '4fr 8fr' }, alignItems: 'start' }}>
-        <SectionCard title="Pantallas" subtitle="Sondean al servidor cada 2.5 s" flush
+        <SectionCard id="pantallas" title="Pantallas" subtitle="Sondean al servidor cada 2.5 s" flush
           action={(
             <Tooltip title="Para configurar una TV nueva, ábrela con el enlace que incluye su key (comando guest_link --screens o Django Admin → Pantallas). La key queda guardada en ese navegador.">
               <IconButton size="small" aria-label="Cómo configurar una pantalla"><HelpOutlineRoundedIcon fontSize="small" /></IconButton>
@@ -134,30 +158,48 @@ export default function EquipmentPage() {
   );
 }
 
-function SummaryTile({ label, value, note, tone }) {
+function SummaryTile({ label, value, total, note, tone }) {
   const t = tones[tone] || tones.neutral;
   return (
     <Paper sx={{ p: 2 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: t.fg }} />
-        <Typography variant="body2" sx={{ color: palette.textSecondary, fontSize: type.small }}>{label}</Typography>
+        <Typography variant="body2" sx={{ color: palette.textSecondary, fontSize: type.small, fontWeight: 500 }}>{label}</Typography>
       </Stack>
       <Typography sx={{ fontSize: type.metric, fontWeight: 600, mt: 0.5, lineHeight: 1.2, ...tabular,
         color: tone === 'danger' || tone === 'warning' ? t.fg : palette.text }}>
-        {value}
+        <AnimatedNumber value={value} countUp={false} />
+        {total !== undefined && (
+          <Box component="span" sx={{ fontSize: type.body, color: palette.textMuted, fontWeight: 400 }}> de {total}</Box>
+        )}
       </Typography>
       <Typography variant="caption" sx={{ color: palette.textMuted }}>{note}</Typography>
     </Paper>
   );
 }
 
-function StationCard({ station, now }) {
+/**
+ * Tarjeta de un monolito. Dos reacciones, ambas a datos reales del servidor:
+ * - Llega una lectura nueva (`last_interaction_at` cambia): la tarjeta se ilumina un instante.
+ * - Llega un heartbeat (`last_seen_at` cambia): el punto del ESP32 emite un pulso.
+ * Un equipo sin conexión no anima nada.
+ */
+function StationCard({ station, now, targeted, targetKey }) {
   const color = stationColors[station.code] || palette.textSecondary;
+  const reading = useValueChange(station.last_interaction_at);
   return (
-    <Paper component="article" aria-label={`${station.code} ${station.name}: ${CONNECTION[station.state].label}`}
-      sx={{ p: 2, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 1.5,
+    <Paper id={station.code} component="article" aria-label={`${station.code} ${station.name}: ${CONNECTION[station.state].label}`}
+      sx={{ p: 2, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 1.5, scrollMarginTop: 96,
         '&::before': { content: '""', position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: color } }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+      {reading.version > 0 && (
+        <Box key={`r-${reading.version}`} aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...flash(`${color}22`, 1800) }} />
+      )}
+      {targeted && (
+        <Box key={`t-${targetKey}`} aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', borderRadius: 'inherit',
+          animation: `targetRing 2.2s ${motion.easingOut}`,
+          '@keyframes targetRing': { '0%, 40%': { boxShadow: `inset 0 0 0 2px ${palette.mint}` }, '100%': { boxShadow: 'inset 0 0 0 2px transparent' } } }} />
+      )}
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', position: 'relative' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline' }}>
             <Typography sx={{ fontWeight: 700, fontSize: type.title, color, ...tabular }}>{station.code}</Typography>
@@ -165,10 +207,10 @@ function StationCard({ station, now }) {
           </Stack>
           <Typography variant="caption" sx={{ color: palette.textMuted }}>{EXPERIENCE_TYPE[station.type] || station.type}</Typography>
         </Box>
-        <StatusBadge map={CONNECTION} value={station.state} pulse={station.state === 'ONLINE'} />
+        <StatusBadge map={CONNECTION} value={station.state} />
       </Stack>
 
-      <Stack spacing={1}>
+      <Stack spacing={1} sx={{ position: 'relative' }}>
         {station.devices.length === 0 && (
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', p: 1.25, borderRadius: `${radius.md}px`,
             border: `1px dashed ${palette.borderStrong}` }}>
@@ -176,33 +218,48 @@ function StationCard({ station, now }) {
             <Typography variant="caption" sx={{ color: palette.textSecondary }}>Sin ESP32 asignado. Asígnalo en Django Admin.</Typography>
           </Stack>
         )}
-        {station.devices.map((device) => (
-          <Box key={device.code} sx={{ p: 1.25, borderRadius: `${radius.md}px`, backgroundColor: palette.bgElevated,
-            border: `1px solid ${palette.border}` }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <MemoryRoundedIcon sx={{ fontSize: 16, color: palette.textMuted }} />
-              <Typography variant="body2" noWrap sx={{ fontFamily: fonts.mono, fontSize: type.small, flex: 1 }}>{device.code}</Typography>
-              <StatusBadge variant="text" map={CONNECTION} value={device.state} />
-            </Stack>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.25, mt: 1 }}>
-              <Meta label="Heartbeat">
-                {device.last_seen_at ? (
-                  <Tooltip title={formatTime(device.last_seen_at)}><span>{timeAgo(device.last_seen_at, now)}</span></Tooltip>
-                ) : 'Nunca'}
-              </Meta>
-              <Meta label="Firmware">{device.firmware_version ? `v${device.firmware_version}` : '—'}</Meta>
-            </Box>
-          </Box>
-        ))}
+        {station.devices.map((device) => <DeviceRow key={device.code} device={device} now={now} />)}
       </Stack>
 
-      <Typography variant="caption" sx={{ color: palette.textMuted, mt: 'auto' }}>
+      <Typography variant="caption" sx={{ color: palette.textMuted, mt: 'auto', position: 'relative' }}>
         Última lectura:{' '}
         <Box component="span" sx={{ color: palette.textSecondary }}>
           {station.last_interaction_at ? `${timeAgo(station.last_interaction_at, now)} · ${formatTime(station.last_interaction_at)}` : 'ninguna'}
         </Box>
       </Typography>
     </Paper>
+  );
+}
+
+function DeviceRow({ device, now }) {
+  const beat = useValueChange(device.last_seen_at);
+  const meta = CONNECTION[device.state];
+  const on = device.state === 'ONLINE' || device.state === 'UNSTABLE';
+  return (
+    <Box sx={{ p: 1.25, borderRadius: `${radius.md}px`, backgroundColor: palette.bgElevated, border: `1px solid ${palette.border}` }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <MemoryRoundedIcon sx={{ fontSize: 16, color: palette.textMuted }} />
+        <Typography variant="body2" noWrap sx={{ fontFamily: fonts.mono, fontSize: type.small, flex: 1 }}>{device.code}</Typography>
+        <Box sx={{ position: 'relative', width: 8, height: 8 }} aria-hidden>
+          <Box sx={{ position: 'absolute', inset: 0, borderRadius: '50%', backgroundColor: meta.color }} />
+          {on && beat.version > 0 && (
+            // Un solo pulso por heartbeat recibido: nunca se repite por sí solo.
+            <Box key={beat.version} sx={{ position: 'absolute', inset: 0, borderRadius: '50%', border: `2px solid ${meta.color}`,
+              animation: `beat 1.2s ${motion.easingOut} forwards`,
+              '@keyframes beat': { from: { transform: 'scale(1)', opacity: 0.9 }, to: { transform: 'scale(3.2)', opacity: 0 } } }} />
+          )}
+        </Box>
+        <Typography variant="caption" sx={{ color: palette.textSecondary }}>{meta.label}</Typography>
+      </Stack>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.25, mt: 1 }}>
+        <Meta label="Heartbeat">
+          {device.last_seen_at ? (
+            <Tooltip title={formatTime(device.last_seen_at)}><span>{timeAgo(device.last_seen_at, now)}</span></Tooltip>
+          ) : 'Nunca'}
+        </Meta>
+        <Meta label="Firmware">{device.firmware_version ? `v${device.firmware_version}` : '—'}</Meta>
+      </Box>
+    </Box>
   );
 }
 
@@ -244,7 +301,7 @@ function LiveFeed({ stations }) {
   const [station, setStation] = useState('');
   const [result, setResult] = useState('');
   return (
-    <SectionCard title="Lecturas en vivo" subtitle="Cada cubo o botón que leen los monolitos" flush>
+    <SectionCard id="lecturas" title="Lecturas en vivo" subtitle="Cada cubo o botón que leen los monolitos" flush>
       <Stack direction="row" spacing={1} useFlexGap sx={{ px: 2.5, pb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
         <ToggleButtonGroup exclusive size="small" value={station} onChange={(_, v) => v !== null && setStation(v)} aria-label="Monolito">
           <ToggleButton value="">Todos</ToggleButton>
@@ -310,6 +367,18 @@ function FeedBody({ filters }) {
 
   usePolling(poll, 4000);
 
+  // Las lecturas nuevas entran arriba. Si el operador bajó a revisar algo, se compensa el alto
+  // agregado para que lo que estaba leyendo no se mueva.
+  const scroller = useRef(null);
+  const lastHeight = useRef(0);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const height = el.scrollHeight;
+    if (el.scrollTop > 4 && lastHeight.current) el.scrollTop += height - lastHeight.current;
+    lastHeight.current = height;
+  }, [items]);
+
   const resume = () => {
     setItems((current) => merge(current, buffer));
     setFresh(new Set(buffer.map((i) => i.id)));
@@ -345,11 +414,11 @@ function FeedBody({ filters }) {
         <EmptyState dense icon={<NfcRoundedIcon />} title="Sin lecturas"
           description={filters.station || filters.status ? 'No hay lecturas con estos filtros.' : 'Aparecerán aquí en cuanto un monolito lea un cubo.'} />
       ) : compact ? (
-        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', maxHeight: 560, overflowY: 'auto' }}>
+        <Box component="ul" ref={scroller} sx={{ m: 0, p: 0, listStyle: 'none', maxHeight: 560, overflowY: 'auto' }}>
           {items.map((item) => <FeedCard key={item.id} item={item} fresh={fresh.has(item.id)} />)}
         </Box>
       ) : (
-        <TableContainer sx={{ maxHeight: 560 }}>
+        <TableContainer ref={scroller} sx={{ maxHeight: 560 }}>
           <Table size="small" stickyHeader aria-label="Lecturas en vivo">
             <TableHead>
               <TableRow>
@@ -390,11 +459,16 @@ function FeedBody({ filters }) {
   );
 }
 
+/** Solo las lecturas que acaban de llegar entran con animación; las ya vistas no se repiten. */
 const rowAnimation = (fresh, issue) => ({
   ...(issue && { boxShadow: `inset 3px 0 0 ${tones.danger.fg}` }),
   ...(fresh && {
-    animation: 'feedIn 1.6s ease-out',
-    '@keyframes feedIn': { from: { backgroundColor: palette.surfaceSelected }, to: { backgroundColor: 'transparent' } },
+    animation: `feedIn 1.8s ${motion.easingOut}`,
+    '@keyframes feedIn': {
+      '0%': { backgroundColor: issue ? tones.danger.bg : palette.surfaceSelected, opacity: 0 },
+      '12%': { opacity: 1 },
+      '100%': { backgroundColor: 'transparent', opacity: 1 },
+    },
   }),
 });
 

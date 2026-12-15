@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { connectionState } from './labels';
-import { buildEquipmentModel } from './equipmentModel';
+import { buildEquipmentModel, severityOf } from './equipmentModel';
 
 const NOW = Date.parse('2027-01-20T12:00:00Z');
 const ago = (s) => new Date(NOW - s * 1000).toISOString();
@@ -51,11 +51,24 @@ describe('buildEquipmentModel', () => {
     expect(model.summary).toEqual({ devices: 2, devicesUp: 1, devicesDown: 1, unstable: 0, screens: 2, screensUp: 1 });
   });
 
-  it('lista incidencias sin incluir estaciones inactivas', () => {
-    expect(model.incidents.map((i) => [i.target, i.state])).toEqual([
-      ['esp-2', 'OFFLINE'],
-      ['Diagnóstico', 'UNCONFIGURED'],
-      ['Escena', 'NEVER'],
+  it('lista incidencias sin incluir estaciones inactivas, lo crítico primero', () => {
+    expect(model.incidents.map((i) => [i.target, i.state, i.severity])).toEqual([
+      ['esp-2', 'OFFLINE', 'critical'],
+      ['Escena', 'NEVER', 'critical'],
+      ['Diagnóstico', 'UNCONFIGURED', 'warning'],
     ]);
+  });
+
+  it('baja la severidad durante la preparación del evento', () => {
+    const prep = buildEquipmentModel(data, NOW, 'PREP');
+    expect(prep.incidents.map((i) => i.severity)).toEqual(['warning', 'warning', 'info']);
+  });
+});
+
+describe('severityOf', () => {
+  it('trata la etapa desconocida como evento en curso', () => {
+    expect(severityOf('OFFLINE', undefined)).toBe('critical');
+    expect(severityOf('UNSTABLE', 'LIVE')).toBe('warning');
+    expect(severityOf('OFFLINE', 'DONE')).toBe('warning');
   });
 });
