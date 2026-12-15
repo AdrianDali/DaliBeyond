@@ -4,7 +4,7 @@ import { AnimatePresence, motion as m, useReducedMotion } from 'motion/react';
 
 import AnimatedNumber from '../../../components/motion/AnimatedNumber';
 import { palette } from '../../../theme/tokens';
-import { CUBE_DEFAULTS, sceneMaterial } from '../challenge3d/config';
+import { CUBE_DEFAULTS, sceneMaterial, START_SEQUENCE_MS } from '../challenge3d/config';
 import { hasWebGL, initialQuality } from '../challenge3d/quality';
 import { activeStep, deriveChallengeState } from '../challenge3d/stateMachine';
 
@@ -101,6 +101,7 @@ export default function SceneView({ state, clockOffset, offline = false }) {
       {LAB && webgl && (
         <Suspense fallback={null}>
           <LabPanel config={lab.config} onConfig={lab.setConfig} forced={lab.forced} onForce={lab.setForced}
+            onChoreography={(name) => directorRef.current?.forceChoreography(name)}
             material={lab.material} onMaterial={lab.setMaterial} quality={quality} onQuality={setQuality}
             onShock={() => directorRef.current?.triggerShock()} />
         </Suspense>
@@ -174,20 +175,20 @@ function Idle({ played, stateKey, fallback, anchorRef }) {
       '@media (orientation: portrait)': { gridTemplateColumns: '1fr', gridTemplateRows: 'auto 1fr auto', textAlign: 'center', p: '6vh 6vw' },
     }}>
       <Box sx={{ zIndex: 1 }}>
-        <Typography sx={{ fontSize: 'max(14px, 1.05vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint,
-          '@media (orientation: portrait)': { fontSize: '2.2vw' } }}>
+        <Typography sx={{ fontSize: 'max(14px, min(1.05vw, 1.87vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint,
+          '@media (orientation: portrait)': { fontSize: 'min(2.2vw, 3.91vh)' } }}>
           Beyond 2027 · Rennueva
         </Typography>
         <Typography component="h1" sx={{
-          fontSize: '7.6vw', fontWeight: 800, lineHeight: 0.9, letterSpacing: '-0.045em', mt: '3vh',
+          fontSize: 'min(7.6vw, 13.51vh)', fontWeight: 800, lineHeight: 0.9, letterSpacing: '-0.045em', mt: '3vh',
           background: `linear-gradient(180deg, ${palette.text} 30%, rgba(242,243,241,0.55))`, WebkitBackgroundClip: 'text',
           backgroundClip: 'text', color: 'transparent', pb: '0.06em',
-          '@media (orientation: portrait)': { fontSize: '14vw' },
+          '@media (orientation: portrait)': { fontSize: 'min(14vw, 24.89vh)' },
         }}>
           Beyond<br />Challenge
         </Typography>
-        <Typography sx={{ fontSize: 'max(18px, 1.6vw)', color: palette.textSecondary, mt: '3vh', maxWidth: '36vw', lineHeight: 1.4,
-          '@media (orientation: portrait)': { fontSize: '3.4vw', maxWidth: 'none' } }}>
+        <Typography sx={{ fontSize: 'max(18px, min(1.6vw, 2.84vh))', color: palette.textSecondary, mt: '3vh', maxWidth: '36vw', lineHeight: 1.4,
+          '@media (orientation: portrait)': { fontSize: 'min(3.4vw, 6.05vh)', maxWidth: 'none' } }}>
           {recognized ? 'Tu cubo está conectado. Presiona el botón del monolito para comenzar.' : 'Descubre la segunda vida de los materiales en 30 segundos.'}
         </Typography>
 
@@ -225,11 +226,11 @@ function PlayedToday({ played }) {
   if (!played) return null;
   return (
     <Stack direction="row" spacing="0.8vw" sx={{ alignItems: 'baseline', mt: '5vh', '@media (orientation: portrait)': { mt: 0, justifyContent: 'center' } }}>
-      <Typography sx={{ fontSize: 'max(22px, 2.2vw)', fontWeight: 700, color: palette.text, fontVariantNumeric: 'tabular-nums',
-        '@media (orientation: portrait)': { fontSize: '4.4vw' } }}>
+      <Typography sx={{ fontSize: 'max(22px, min(2.2vw, 3.91vh))', fontWeight: 700, color: palette.text, fontVariantNumeric: 'tabular-nums',
+        '@media (orientation: portrait)': { fontSize: 'min(4.4vw, 7.82vh)' } }}>
         <AnimatedNumber value={played} countUp={false} />
       </Typography>
-      <Typography sx={{ fontSize: 'max(14px, 1.1vw)', color: palette.textMuted, '@media (orientation: portrait)': { fontSize: '2.4vw' } }}>
+      <Typography sx={{ fontSize: 'max(14px, min(1.1vw, 1.96vh))', color: palette.textMuted, '@media (orientation: portrait)': { fontSize: 'min(2.4vw, 4.27vh)' } }}>
         {played === 1 ? 'reto jugado hoy' : 'retos jugados hoy'}
       </Typography>
     </Stack>
@@ -246,7 +247,7 @@ function Step({ step, index, state }) {
       transition={{ duration: 0.6, delay: state === 'neutral' ? 0.3 + index * 0.15 : 0, ease: EASE }}
       style={{ transformOrigin: 'left center' }}>
       <Box aria-hidden sx={{
-        position: 'relative', width: 'max(52px, 4.4vw)', height: 'max(52px, 4.4vw)', borderRadius: '1.1vw', flexShrink: 0, display: 'grid', placeItems: 'center',
+        position: 'relative', width: 'max(52px, min(4.4vw, 7.82vh))', height: 'max(52px, min(4.4vw, 7.82vh))', borderRadius: 'min(1.1vw, 1.96vh)', flexShrink: 0, display: 'grid', placeItems: 'center',
         border: `1px solid ${activeNow ? palette.mint : 'rgba(94,220,151,0.35)'}`,
         backgroundColor: activeNow ? 'rgba(94,220,151,0.16)' : 'rgba(94,220,151,0.07)', color: palette.mint,
         transition: 'background-color 400ms, border-color 400ms',
@@ -257,11 +258,11 @@ function Step({ step, index, state }) {
         {done ? <CheckGlyph /> : step.icon}
       </Box>
       <Box sx={{ textAlign: 'left' }}>
-        <Typography sx={{ fontSize: 'max(20px, 1.85vw)', fontWeight: 600, lineHeight: 1.15 }}>
+        <Typography sx={{ fontSize: 'max(20px, min(1.85vw, 3.29vh))', fontWeight: 600, lineHeight: 1.15 }}>
           <Box component="span" sx={{ color: palette.mint, fontVariantNumeric: 'tabular-nums', mr: '0.8vw', fontWeight: 500 }}>{step.n}</Box>
           {step.title}
         </Typography>
-        <Typography sx={{ fontSize: 'max(14px, 1.15vw)', color: palette.textMuted, mt: '0.4vh' }}>{step.detail}</Typography>
+        <Typography sx={{ fontSize: 'max(14px, min(1.15vw, 2.04vh))', color: palette.textMuted, mt: '0.4vh' }}>{step.detail}</Typography>
       </Box>
     </Stack>
   );
@@ -302,7 +303,7 @@ function Playing({ current, now, stateKey }) {
       <Stack sx={{ justifyContent: 'space-between', position: 'relative', height: '100%', p: '6vh 6vw' }}>
         <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <Box>
-            <Typography sx={{ fontSize: 'max(13px, 1vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
+            <Typography sx={{ fontSize: 'max(13px, min(1vw, 1.78vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
               Beyond Challenge
             </Typography>
             {/* Las instrucciones se reducen a un rastro: los dos primeros pasos ya ocurrieron. */}
@@ -311,25 +312,26 @@ function Playing({ current, now, stateKey }) {
           <Countdown remaining={remaining} progress={progress} />
         </Stack>
 
-        {/* Narrativa progresiva: escena → titular → dato. Espera a que termine el arranque del cubo. */}
+        {/* Narrativa progresiva: escena → titular → dato. Durante el arranque el cubo ocupa el centro
+            (composición cinematográfica); el texto aparece cuando el cubo se desplaza a su lado. */}
         <Box component={m.div} initial="hidden" animate="show"
           sx={{ maxWidth: '50vw', '@media (orientation: portrait)': { maxWidth: 'none', mt: '42vh' } }}
-          variants={{ show: { transition: { staggerChildren: 0.5, delayChildren: intro ? 1.4 : 0.3 } } }}>
+          variants={{ show: { transition: { staggerChildren: 0.5, delayChildren: intro ? START_SEQUENCE_MS / 1000 + 0.2 : 0.3 } } }}>
           <m.div variants={reveal}>
-            <Typography sx={{ fontSize: 'max(16px, 1.25vw)', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint }}>
+            <Typography sx={{ fontSize: 'max(16px, min(1.25vw, 2.22vh))', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint }}>
               {scene.name}
             </Typography>
           </m.div>
           <m.div variants={reveal}>
-            <Typography sx={{ fontSize: '5vw', fontWeight: 800, lineHeight: 1.02, mt: '2.4vh', letterSpacing: '-0.035em',
-              '@media (orientation: portrait)': { fontSize: '9vw' } }}>
+            <Typography sx={{ fontSize: 'min(5vw, 8.89vh)', fontWeight: 800, lineHeight: 1.02, mt: '2.4vh', letterSpacing: '-0.035em',
+              '@media (orientation: portrait)': { fontSize: 'min(9vw, 16.0vh)' } }}>
               {config.headline || scene.name}
             </Typography>
           </m.div>
           {config.fact && (
             <m.div variants={reveal}>
-              <Typography sx={{ fontSize: 'max(20px, 1.9vw)', color: palette.text, opacity: 0.82, mt: '4vh', maxWidth: '46vw', lineHeight: 1.35,
-                '@media (orientation: portrait)': { fontSize: '4vw', maxWidth: 'none' } }}>
+              <Typography sx={{ fontSize: 'max(20px, min(1.9vw, 3.38vh))', color: palette.text, opacity: 0.82, mt: '4vh', maxWidth: '46vw', lineHeight: 1.35,
+                '@media (orientation: portrait)': { fontSize: 'min(4vw, 7.11vh)', maxWidth: 'none' } }}>
                 {config.fact}
               </Typography>
             </m.div>
@@ -338,12 +340,12 @@ function Playing({ current, now, stateKey }) {
 
         <Stack direction="row" sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
           {player ? (
-            <Typography sx={{ fontSize: 'max(18px, 1.5vw)', color: palette.textSecondary }}>
+            <Typography sx={{ fontSize: 'max(18px, min(1.5vw, 2.67vh))', color: palette.textSecondary }}>
               Juega <b style={{ color: palette.text }}>{player.first_name}</b>
               {player.company ? ` · ${player.company}` : ''}
             </Typography>
           ) : <span />}
-          <Typography sx={{ fontSize: 'max(13px, 1.05vw)', color: palette.textMuted }}>Rennueva · segunda vida de los materiales</Typography>
+          <Typography sx={{ fontSize: 'max(13px, min(1.05vw, 1.87vh))', color: palette.textMuted }}>Rennueva · segunda vida de los materiales</Typography>
         </Stack>
       </Stack>
       <Box sx={{ position: 'absolute', left: 0, bottom: 0, height: '0.8vh', width: '100%', transformOrigin: 'left',
@@ -361,7 +363,7 @@ function StepTrail() {
           <Box aria-hidden sx={{ width: 'max(16px, 1.1vw)', height: 'max(16px, 1.1vw)', color: palette.mint, '& svg': { width: '100%', height: '100%' } }}>
             {i < 2 ? <CheckGlyph /> : step.icon}
           </Box>
-          <Typography sx={{ fontSize: 'max(12px, 0.85vw)', color: i < 2 ? palette.textMuted : palette.text }}>{step.title}</Typography>
+          <Typography sx={{ fontSize: 'max(12px, min(0.85vw, 1.51vh))', color: i < 2 ? palette.textMuted : palette.text }}>{step.title}</Typography>
         </Stack>
       ))}
     </Stack>
@@ -387,17 +389,17 @@ function Outro({ player, fallback }) {
           </Box>
         </Box>
       )}
-      <Typography sx={{ fontSize: 'max(14px, 1.2vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
+      <Typography sx={{ fontSize: 'max(14px, min(1.2vw, 2.13vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
         Reto completado
       </Typography>
-      <Typography sx={{ fontSize: '5.4vw', fontWeight: 800, lineHeight: 1.02, mt: '2vh', letterSpacing: '-0.035em',
-        '@media (orientation: portrait)': { fontSize: '10vw' } }}>
+      <Typography sx={{ fontSize: 'min(5.4vw, 9.6vh)', fontWeight: 800, lineHeight: 1.02, mt: '2vh', letterSpacing: '-0.035em',
+        '@media (orientation: portrait)': { fontSize: 'min(10vw, 17.78vh)' } }}>
         ¡Gracias por jugar{player?.first_name ? `, ${player.first_name}` : ''}!
       </Typography>
-      <Typography sx={{ fontSize: 'max(18px, 1.7vw)', color: palette.textSecondary, mt: '2.6vh' }}>
+      <Typography sx={{ fontSize: 'max(18px, min(1.7vw, 3.02vh))', color: palette.textSecondary, mt: '2.6vh' }}>
         Cada material que regresa al ciclo cuenta.
       </Typography>
-      <Typography sx={{ fontSize: 'max(14px, 1.1vw)', color: palette.textMuted, mt: '5vh' }}>
+      <Typography sx={{ fontSize: 'max(14px, min(1.1vw, 1.96vh))', color: palette.textMuted, mt: '5vh' }}>
         En un momento, el siguiente reto
       </Typography>
     </Stack>
@@ -497,7 +499,7 @@ function Countdown({ remaining, progress }) {
         <circle cx="50" cy="50" r={r} fill="none" stroke={remaining <= 5 ? palette.yellow : palette.mint} strokeWidth="4" strokeLinecap="round"
           strokeDasharray={circumference} strokeDashoffset={circumference * progress} style={{ transition: 'stroke-dashoffset 250ms linear, stroke 300ms' }} />
       </Box>
-      <Typography sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 'max(30px, 2.8vw)',
+      <Typography sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 'max(30px, min(2.8vw, 4.98vh))',
         fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
         {remaining}
       </Typography>
