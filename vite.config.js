@@ -18,6 +18,9 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (id.includes('@mui/x-charts')) return 'charts';
+            // Three.js y React Three Fiber quedan fuera de los grupos manuales: así viajan solo en el
+            // fragmento diferido del lienzo 3D y únicamente los descarga la pantalla de Beyond Challenge.
+            if (/node_modules\/(three|@react-three|react-reconciler|its-fine|suspend-react|zustand|react-use-measure)\//.test(id)) return undefined;
             if (id.includes('@mui') || id.includes('@emotion')) return 'mui';
             if (id.includes('node_modules')) return 'vendor';
             return undefined;
