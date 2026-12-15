@@ -160,7 +160,7 @@ function ScreenShell({ children, offline = false }) {
         pointerEvents: 'none',
       }}>
         <Box sx={{ width: '0.6vw', height: '0.6vw', minWidth: 8, minHeight: 8, borderRadius: '50%', backgroundColor: palette.yellow }} />
-        <Typography sx={{ fontSize: 'clamp(0.75rem, 0.9vw, 1.6rem)', color: palette.textSecondary }}>Reconectando…</Typography>
+        <Typography sx={{ fontSize: 'clamp(0.75rem, 0.9vw, 1.6rem)', color: palette.textSecondary }}>Reconectando · los datos pueden no estar actualizados</Typography>
       </Stack>
       <IconButton aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={toggleFullscreen}
         sx={{ position: 'absolute', bottom: 16, right: 16, opacity: showControls ? 1 : 0, transition: 'opacity 250ms',
