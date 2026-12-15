@@ -1,217 +1,433 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Box, Button, Divider, Drawer, IconButton, InputAdornment, MenuItem, Paper, Select, Stack, Tab, Table, TableBody,
-  TableCell, TableContainer, TableHead, TablePagination, TableRow, Tabs, TextField, Typography,
+  Box, Button, ButtonBase, Divider, Drawer, IconButton, InputAdornment, Menu, MenuItem, Paper, Stack, Table, TableBody,
+  TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip,
+  Typography, useMediaQuery,
 } from '@mui/material';
-import HandshakeRoundedIcon from '@mui/icons-material/HandshakeRounded';
+import { useTheme } from '@mui/material/styles';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import MailOutlineRoundedIcon from '@mui/icons-material/MailOutlineRounded';
 import PhoneRoundedIcon from '@mui/icons-material/PhoneRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import TableRowsOutlinedIcon from '@mui/icons-material/TableRowsOutlined';
+import ViewKanbanOutlinedIcon from '@mui/icons-material/ViewKanbanOutlined';
+import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
+import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import toast from 'react-hot-toast';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { staffApi } from '../../../api/staff';
-import { ErrorState, LoadingState, Overline } from '../../../components/ui';
+import { ErrorState } from '../../../components/ui';
 import { useDebounced } from '../../../hooks/useDebounced';
-import { bandColors, palette } from '../../../theme/tokens';
-import { formatDateTime } from '../../../utils/format';
+import { bandColors, focusRing, palette, radius, status as tones, tabular, transition, type } from '../../../theme/tokens';
+import { formatDateTime, formatNumber, timeAgo } from '../../../utils/format';
 import { shortTitle } from '../../guest/pulse';
-import StaffHeader from '../components/StaffHeader';
+import EmptyState from '../components/EmptyState';
+import FilterSelect from '../components/FilterSelect';
+import PageHeader from '../components/PageHeader';
+import { TableSkeleton } from '../components/Skeletons';
+import StatusBadge from '../components/StatusBadge';
 import { LEAD_SOURCE, LEAD_STATUS } from '../labels';
 import { useStaffBadges } from '../StaffBadges';
-import { useStaffData } from '../useStaffData';
+import { useStaffData, useUrlFilters } from '../useStaffData';
 
+const DEFAULTS = { q: '', status: '', source: '', view: 'table', page: 1, size: 25 };
+const SOURCES = [{ value: '', label: 'Todos' }, ...Object.entries(LEAD_SOURCE).map(([value, label]) => ({ value, label }))];
+const BOARD_LIMIT = 100;
 const whatsappLink = (phone) => `https://wa.me/${(phone || '').replace(/\D/g, '')}`;
 
 export default function LeadsPage() {
-  const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [selected, setSelected] = useState(null);
+  const theme = useTheme();
+  const compact = useMediaQuery(theme.breakpoints.down('md'));
+  const [filters, setFilters] = useUrlFilters(DEFAULTS);
+  const [search, setSearch] = useState(filters.q);
   const query = useDebounced(search);
+  const [selectedId, setSelectedId] = useState(null);
   const { refreshBadges } = useStaffBadges();
+  const board = filters.view === 'board' && !compact;
 
+  useEffect(() => {
+    if (query !== filters.q) setFilters({ q: query, page: 1 });
+  }, [query, filters.q, setFilters]);
+
+  // En el tablero se ven todas las columnas: el filtro de estado no aplica y se cargan hasta 100.
   const { data, error, loading, reload, setData } = useStaffData(
-    () => staffApi.leads({ status: status || undefined, search: query || undefined, page: page + 1, page_size: pageSize }),
-    [status, query, page, pageSize], { interval: 30000 },
+    () => staffApi.leads({
+      status: board ? undefined : filters.status || undefined, search: filters.q || undefined,
+      source: filters.source || undefined, page: board ? 1 : filters.page, page_size: board ? BOARD_LIMIT : filters.size,
+    }),
+    [board, filters.status, filters.q, filters.source, filters.page, filters.size], { interval: 30000 },
   );
 
   const changeStatus = async (lead, next) => {
+    if (lead.status === next) return;
+    const previous = lead.status;
+    // Mueve el lead de un estado a otro en la lista y en los contadores (optimista y reversible).
+    const move = (from, to) => setData((d) => d && ({
+      ...d,
+      results: d.results.map((r) => (r.id === lead.id ? { ...r, status: to } : r)),
+      counts: { ...d.counts, [from]: Math.max(0, (d.counts[from] || 0) - 1), [to]: (d.counts[to] || 0) + 1 },
+    }));
+    move(previous, next);
     try {
       const updated = await staffApi.updateLead(lead.id, next);
-      setData((d) => ({
-        ...d,
-        results: d.results.map((r) => (r.id === lead.id ? updated : r)),
-        counts: { ...d.counts, [lead.status]: (d.counts[lead.status] || 1) - 1, [next]: (d.counts[next] || 0) + 1 },
-      }));
-      if (selected?.id === lead.id) setSelected(updated);
+      setData((d) => d && ({ ...d, results: d.results.map((r) => (r.id === lead.id ? updated : r)) }));
       refreshBadges();
-      toast.success(`Lead marcado como ${LEAD_STATUS[next].label.toLowerCase()}`);
+      toast.success(`${lead.contact_name}: ${LEAD_STATUS[next].label.toLowerCase()}`);
     } catch (err) {
-      toast.error(err.message);
+      move(next, previous);
+      toast.error(err.message || 'No se pudo actualizar el lead.');
     }
   };
 
   const counts = data?.counts || {};
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const rows = data?.results || [];
+  const selected = rows.find((r) => r.id === selectedId) || null;
+  const filtered = Boolean(filters.q || filters.source);
 
   return (
     <>
-      <StaffHeader icon={<HandshakeRoundedIcon />} title="Leads"
-        description="Solicitudes de información que dejaron los invitados. Dales seguimiento desde aquí.">
-        <Tabs value={status} onChange={(_, v) => { setStatus(v); setPage(0); }} variant="scrollable"
-          sx={{ px: { xs: 1, md: 2 }, borderTop: `1px solid ${palette.border}` }}>
-          <Tab value="" label={`Todos (${total})`} sx={{ textTransform: 'none' }} />
-          {Object.entries(LEAD_STATUS).map(([key, meta]) => (
-            <Tab key={key} value={key} label={`${meta.label} (${counts[key] || 0})`} sx={{ textTransform: 'none' }} />
-          ))}
-        </Tabs>
-      </StaffHeader>
-
-      <TextField placeholder="Buscar por contacto, empresa, correo o tema" value={search} size="small"
-        onChange={(e) => { setSearch(e.target.value); setPage(0); }} sx={{ maxWidth: 440, mb: 2 }}
-        slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRoundedIcon /></InputAdornment> } }} />
-
-      <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
-        {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <LoadingState /> : (
-          <>
-            <TableContainer sx={{ opacity: loading ? 0.6 : 1 }}>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Contacto</TableCell>
-                    <TableCell>Interés</TableCell>
-                    <TableCell>Origen</TableCell>
-                    <TableCell>Recibido</TableCell>
-                    <TableCell>Estado</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {data.results.map((lead) => (
-                    <TableRow key={lead.id} hover sx={{ cursor: 'pointer' }} onClick={() => setSelected(lead)}>
-                      <TableCell sx={{ minWidth: 220 }}>
-                        <Typography variant="body2" fontWeight={500}>{lead.contact_name}</Typography>
-                        <Typography variant="caption" color="text.secondary">{lead.company_name || '—'}</Typography>
-                      </TableCell>
-                      <TableCell sx={{ maxWidth: 260 }}>
-                        <Typography variant="body2" noWrap>{lead.interest}</Typography>
-                        {lead.message && (
-                          <Typography variant="caption" color="text.secondary" noWrap component="div">{lead.message}</Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2">{LEAD_SOURCE[lead.source] || lead.source}</Typography>
-                        {lead.assessment && (
-                          <Typography variant="caption" sx={{ color: bandColors[lead.assessment.color] }}>
-                            {shortTitle(lead.assessment.title)} · {lead.assessment.score}
-                          </Typography>
-                        )}
-                      </TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDateTime(lead.created_at)}</TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <LeadStatusSelect lead={lead} onChange={changeStatus} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {data.results.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} sx={{ py: 6, textAlign: 'center', color: palette.textSecondary }}>
-                        Sin leads con estos filtros.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-            <TablePagination component="div" count={data.count} page={page} rowsPerPage={pageSize}
-              onPageChange={(_, p) => setPage(p)} rowsPerPageOptions={[25, 50, 100]}
-              onRowsPerPageChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }}
-              labelRowsPerPage="Por página" labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`} />
-          </>
+      <PageHeader
+        title="Leads"
+        description="Solicitudes de información de los invitados. Da seguimiento y actualiza su estado desde aquí."
+        actions={!compact && (
+          <ToggleButtonGroup exclusive size="small" value={filters.view} aria-label="Vista"
+            onChange={(_, v) => v && setFilters({ view: v, page: 1 })}>
+            <ToggleButton value="table" aria-label="Tabla"><TableRowsOutlinedIcon sx={{ fontSize: 18, mr: 0.75 }} />Tabla</ToggleButton>
+            <ToggleButton value="board" aria-label="Tablero"><ViewKanbanOutlinedIcon sx={{ fontSize: 18, mr: 0.75 }} />Tablero</ToggleButton>
+          </ToggleButtonGroup>
         )}
-      </Paper>
+      />
 
-      <LeadDrawer lead={selected} onClose={() => setSelected(null)} onStatus={changeStatus} />
+      <Box sx={{ display: 'grid', gap: 1.5, mb: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' } }}
+        role={board ? undefined : 'radiogroup'} aria-label={board ? undefined : 'Filtrar por estado'}>
+        <StatusTile label="Todos" hint="Solicitudes recibidas" value={total} active={!board && !filters.status} disabled={board}
+          onClick={() => setFilters({ status: '', page: 1 })} />
+        {Object.entries(LEAD_STATUS).map(([key, meta]) => (
+          <StatusTile key={key} label={meta.label} hint={meta.hint} value={counts[key] || 0} tone={meta.tone}
+            active={!board && filters.status === key} disabled={board} onClick={() => setFilters({ status: key, page: 1 })} />
+        ))}
+      </Box>
+
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 1.5, alignItems: { sm: 'center' } }}>
+        <TextField placeholder="Buscar por contacto, empresa, correo o tema" value={search} size="small"
+          onChange={(e) => setSearch(e.target.value)} sx={{ maxWidth: { sm: 400 } }}
+          slotProps={{
+            htmlInput: { 'aria-label': 'Buscar leads' },
+            input: {
+              startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment>,
+              endAdornment: search && (
+                <InputAdornment position="end">
+                  <IconButton size="small" aria-label="Borrar búsqueda" onClick={() => setSearch('')}><CloseRoundedIcon fontSize="small" /></IconButton>
+                </InputAdornment>
+              ),
+            },
+          }} />
+        <FilterSelect label="Origen" value={filters.source} options={SOURCES} onChange={(v) => setFilters({ source: v, page: 1 })} />
+        <Box sx={{ flex: 1 }} />
+        {data && (
+          <Typography variant="caption" role="status" sx={{ color: palette.textMuted, ...tabular }}>
+            {formatNumber(data.count)} {data.count === 1 ? 'lead' : 'leads'}{filtered ? ' con estos filtros' : ''}
+          </Typography>
+        )}
+      </Stack>
+
+      {error && !data ? <Paper><ErrorState error={error} onRetry={reload} /></Paper>
+        : !data ? <Paper><TableSkeleton rows={8} /></Paper>
+          : rows.length === 0 ? (
+            <Paper>
+              <EmptyState icon={<HandshakeOutlinedIcon />} minHeight={260}
+                title={filtered || filters.status ? 'Sin leads con estos filtros' : 'Todavía no hay solicitudes'}
+                description={filtered || filters.status ? 'Prueba con otra búsqueda u otro estado.'
+                  : 'Aparecen cuando un invitado pide información desde su diagnóstico o el formulario.'} />
+            </Paper>
+          ) : board ? (
+            <Board rows={rows} total={data.count} onOpen={(lead) => setSelectedId(lead.id)} onStatus={changeStatus} />
+          ) : (
+            <Paper sx={{ overflow: 'hidden', opacity: loading ? 0.55 : 1, transition: transition(['opacity']) }}>
+              {compact ? (
+                <Stack component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                  {rows.map((lead) => (
+                    <Box component="li" key={lead.id} sx={{ borderBottom: `1px solid ${palette.divider}` }}>
+                      <LeadSummary lead={lead} onOpen={() => setSelectedId(lead.id)} onStatus={changeStatus} />
+                    </Box>
+                  ))}
+                </Stack>
+              ) : (
+                <TableContainer>
+                  <Table size="small" aria-label="Leads">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ pl: 2.5 }}>Contacto</TableCell>
+                        <TableCell>Interés</TableCell>
+                        <TableCell>Diagnóstico</TableCell>
+                        <TableCell>Origen</TableCell>
+                        <TableCell>Recibido</TableCell>
+                        <TableCell sx={{ pr: 2.5 }}>Estado</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {rows.map((lead) => (
+                        <TableRow key={lead.id} hover selected={selectedId === lead.id} onClick={() => setSelectedId(lead.id)}
+                          sx={{ cursor: 'pointer' }}>
+                          <TableCell sx={{ pl: 2.5, minWidth: 200 }}>
+                            <ButtonBase onClick={(e) => { e.stopPropagation(); setSelectedId(lead.id); }}
+                              sx={{ display: 'block', textAlign: 'left', borderRadius: `${radius.xs}px`, '&.Mui-focusVisible': focusRing }}>
+                              <Typography variant="body2" sx={{ fontWeight: 500 }}>{lead.contact_name}</Typography>
+                              <Typography variant="caption" sx={{ color: palette.textSecondary }}>{lead.company_name || 'Sin empresa'}</Typography>
+                            </ButtonBase>
+                          </TableCell>
+                          <TableCell sx={{ maxWidth: 300 }}>
+                            <Typography variant="body2" noWrap>{lead.interest}</Typography>
+                            {lead.message && (
+                              <Typography variant="caption" noWrap component="div" sx={{ color: palette.textMuted }}>{lead.message}</Typography>
+                            )}
+                          </TableCell>
+                          <TableCell><AssessmentRef assessment={lead.assessment} /></TableCell>
+                          <TableCell sx={{ color: palette.textSecondary, whiteSpace: 'nowrap' }}>{LEAD_SOURCE[lead.source] || lead.source}</TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap', color: palette.textSecondary }}>
+                            <Tooltip title={formatDateTime(lead.created_at)}><span>{timeAgo(lead.created_at)}</span></Tooltip>
+                          </TableCell>
+                          <TableCell sx={{ pr: 2.5 }} onClick={(e) => e.stopPropagation()}>
+                            <StatusMenu lead={lead} onChange={changeStatus} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+              <TablePagination component="div" count={data.count} page={Math.max(0, filters.page - 1)} rowsPerPage={filters.size}
+                onPageChange={(_, p) => setFilters({ page: p + 1 })} rowsPerPageOptions={[25, 50, 100]}
+                onRowsPerPageChange={(e) => setFilters({ size: Number(e.target.value), page: 1 })}
+                labelRowsPerPage="Por página" labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`} />
+            </Paper>
+          )}
+
+      <LeadDrawer lead={selected} onClose={() => setSelectedId(null)} onStatus={changeStatus} />
     </>
   );
 }
 
-function LeadStatusSelect({ lead, onChange }) {
-  const meta = LEAD_STATUS[lead.status];
+function StatusTile({ label, hint, value, tone, active, disabled, onClick }) {
+  const t = tone ? tones[tone] : null;
   return (
-    <Select size="small" value={lead.status} onChange={(e) => onChange(lead, e.target.value)}
-      sx={{ minWidth: 150, color: meta?.color, '& .MuiSelect-select': { py: 0.75 } }}>
-      {Object.entries(LEAD_STATUS).map(([key, m]) => (
-        <MenuItem key={key} value={key} sx={{ color: m.color }}>{m.label}</MenuItem>
-      ))}
-    </Select>
+    <ButtonBase role="radio" aria-checked={active} disabled={disabled} onClick={onClick} sx={{
+      display: 'block', textAlign: 'left', p: 1.75, borderRadius: `${radius.lg}px`,
+      border: `1px solid ${active ? palette.borderStrong : palette.border}`,
+      backgroundColor: active ? palette.surfaceAlt : palette.surface, transition: transition(),
+      '&:hover': { borderColor: palette.borderStrong }, '&.Mui-focusVisible': focusRing,
+      '&.Mui-disabled': { opacity: 1 },
+    }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        {t && <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: t.fg }} />}
+        <Typography variant="body2" sx={{ color: palette.textSecondary, fontSize: type.small }}>{label}</Typography>
+      </Stack>
+      <Typography sx={{ fontSize: type.metric, fontWeight: 600, lineHeight: 1.2, mt: 0.5, ...tabular,
+        color: tone === 'pending' && value ? t.fg : palette.text }}>
+        {formatNumber(value)}
+      </Typography>
+      <Typography variant="caption" sx={{ color: palette.textMuted }}>{hint}</Typography>
+    </ButtonBase>
+  );
+}
+
+function AssessmentRef({ assessment, inline = false }) {
+  if (!assessment) return <Typography variant="caption" sx={{ color: palette.textMuted }}>—</Typography>;
+  return (
+    <Tooltip title={`${assessment.title}: ${assessment.band || ''}`}>
+      <Typography variant={inline ? 'caption' : 'body2'} component="span" sx={{ whiteSpace: 'nowrap' }}>
+        <Box component="span" sx={{ color: palette.textSecondary }}>{shortTitle(assessment.title).split(' ')[0]} </Box>
+        <Box component="span" sx={{ fontWeight: 600, color: bandColors[assessment.color], ...tabular }}>{assessment.score}</Box>
+      </Typography>
+    </Tooltip>
+  );
+}
+
+/** Estado del lead como botón con menú: se ve el estado y se cambia en dos clics, también con teclado. */
+function StatusMenu({ lead, onChange, label = false }) {
+  const [anchor, setAnchor] = useState(null);
+  return (
+    <>
+      <ButtonBase onClick={(e) => { e.stopPropagation(); setAnchor(e.currentTarget); }} aria-haspopup="menu"
+        aria-label={`Estado: ${LEAD_STATUS[lead.status]?.label}. Cambiar estado`}
+        sx={{ borderRadius: `${radius.sm}px`, gap: 0.25, '&.Mui-focusVisible': focusRing }}>
+        <StatusBadge map={LEAD_STATUS} value={lead.status} />
+        <ExpandMoreRoundedIcon sx={{ fontSize: 16, color: palette.textMuted }} />
+        {label && <Typography variant="caption" sx={{ color: palette.textMuted, ml: 0.5 }}>Cambiar</Typography>}
+      </ButtonBase>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)} onClick={(e) => e.stopPropagation()}>
+        {Object.entries(LEAD_STATUS).map(([key, meta]) => (
+          <MenuItem key={key} selected={lead.status === key} onClick={() => { setAnchor(null); onChange(lead, key); }}>
+            <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: meta.color, mr: 1.25 }} />
+            <Box>
+              <Typography variant="body2">{meta.label}</Typography>
+              <Typography variant="caption" sx={{ color: palette.textMuted }}>{meta.hint}</Typography>
+            </Box>
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
+function LeadSummary({ lead, onOpen, onStatus, dense = false }) {
+  return (
+    <Stack spacing={1} sx={{ p: dense ? 1.5 : 2 }}>
+      <ButtonBase onClick={onOpen} sx={{ display: 'block', textAlign: 'left', borderRadius: `${radius.xs}px`,
+        '&.Mui-focusVisible': focusRing }}>
+        <Typography variant="body2" sx={{ fontWeight: 500 }}>{lead.contact_name}</Typography>
+        <Typography variant="caption" component="div" sx={{ color: palette.textSecondary }}>{lead.company_name || 'Sin empresa'}</Typography>
+        <Typography variant="body2" sx={{ mt: 0.75, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {lead.interest}
+        </Typography>
+      </ButtonBase>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <StatusMenu lead={lead} onChange={onStatus} />
+        <Box sx={{ flex: 1 }} />
+        <Typography variant="caption" sx={{ color: palette.textMuted, whiteSpace: 'nowrap' }}>{timeAgo(lead.created_at)}</Typography>
+      </Stack>
+      {lead.assessment && (
+        <Typography variant="caption" sx={{ color: palette.textMuted }}>
+          Diagnóstico <AssessmentRef assessment={lead.assessment} inline />
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
+/** Vista Kanban: una columna por estado; las tarjetas se mueven con el menú de estado. */
+function Board({ rows, total, onOpen, onStatus }) {
+  return (
+    <>
+      <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(4, minmax(240px, 1fr))', overflowX: 'auto', pb: 1 }}>
+        {Object.entries(LEAD_STATUS).map(([key, meta]) => {
+          const items = rows.filter((r) => r.status === key);
+          return (
+            <Box key={key} component="section" aria-label={`${meta.label}: ${items.length}`} sx={{
+              backgroundColor: palette.bgElevated, border: `1px solid ${palette.border}`, borderRadius: `${radius.lg}px`,
+              p: 1, minHeight: 320,
+            }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', px: 1, py: 1 }}>
+                <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: meta.color }} />
+                <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>{meta.label}</Typography>
+                <Typography variant="caption" sx={{ color: palette.textMuted, ...tabular }}>{items.length}</Typography>
+              </Stack>
+              <Stack spacing={1}>
+                {items.map((lead) => (
+                  <Paper key={lead.id} sx={{ transition: transition(), '&:hover': { borderColor: palette.borderStrong } }}>
+                    <LeadSummary dense lead={lead} onOpen={() => onOpen(lead)} onStatus={onStatus} />
+                  </Paper>
+                ))}
+                {items.length === 0 && (
+                  <Typography variant="caption" sx={{ color: palette.textMuted, textAlign: 'center', py: 3 }}>Sin leads</Typography>
+                )}
+              </Stack>
+            </Box>
+          );
+        })}
+      </Box>
+      {total > BOARD_LIMIT && (
+        <Typography variant="caption" component="p" sx={{ color: palette.textMuted, mt: 1 }}>
+          Se muestran los {BOARD_LIMIT} más recientes de {formatNumber(total)}. Usa la búsqueda o la vista de tabla para ver el resto.
+        </Typography>
+      )}
+    </>
   );
 }
 
 function LeadDrawer({ lead, onClose, onStatus }) {
   return (
     <Drawer anchor="right" open={Boolean(lead)} onClose={onClose}
-      slotProps={{ paper: { sx: { width: { xs: '100%', sm: 420 }, backgroundColor: palette.bgElevated } } }}>
+      slotProps={{ paper: { sx: { width: { xs: '100%', sm: 440 }, borderLeft: `1px solid ${palette.border}` } } }}>
       {lead && (
-        <Stack sx={{ p: 3 }} spacing={2.5}>
-          <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            <Box>
-              <Overline color={palette.mint}>Lead</Overline>
-              <Typography variant="h6">{lead.contact_name}</Typography>
-              <Typography color="text.secondary">{lead.company_name || 'Sin empresa'}</Typography>
+        <Stack sx={{ height: '100%' }} role="region" aria-label={`Lead de ${lead.contact_name}`}>
+          <Stack direction="row" spacing={1.5} sx={{ p: 2.5, pb: 2, alignItems: 'flex-start' }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="h6" component="h2" sx={{ fontSize: type.title, fontWeight: 600 }}>{lead.contact_name}</Typography>
+              <Typography variant="body2" sx={{ color: palette.textSecondary }}>{lead.company_name || 'Sin empresa'}</Typography>
             </Box>
-            <IconButton onClick={onClose} aria-label="Cerrar"><CloseRoundedIcon /></IconButton>
+            <IconButton onClick={onClose} aria-label="Cerrar detalle" edge="end"><CloseRoundedIcon /></IconButton>
           </Stack>
-          <LeadStatusSelect lead={lead} onChange={onStatus} />
-          <Divider />
-          <Box>
-            <Overline>Interés</Overline>
-            <Typography>{lead.interest}</Typography>
-          </Box>
-          {lead.message && (
-            <Box>
-              <Overline>Mensaje</Overline>
-              <Typography sx={{ whiteSpace: 'pre-wrap' }}>{lead.message}</Typography>
-            </Box>
-          )}
-          {lead.assessment && (
-            <Box>
-              <Overline>Diagnóstico de origen</Overline>
-              <Typography>
-                {lead.assessment.title}:{' '}
-                <b style={{ color: bandColors[lead.assessment.color] }}>{lead.assessment.score} · {lead.assessment.band}</b>
-              </Typography>
-            </Box>
-          )}
-          <Box>
-            <Overline>Recibido</Overline>
-            <Typography>{formatDateTime(lead.created_at)} · {LEAD_SOURCE[lead.source]}</Typography>
+
+          <Box sx={{ px: 2.5, pb: 2 }}>
+            <Typography variant="caption" sx={{ color: palette.textMuted }}>Estado</Typography>
+            <ToggleButtonGroup exclusive fullWidth size="small" value={lead.status} sx={{ mt: 0.5 }} aria-label="Estado del lead"
+              onChange={(_, v) => v && onStatus(lead, v)}>
+              {Object.entries(LEAD_STATUS).map(([key, meta]) => (
+                <ToggleButton key={key} value={key} sx={{ '&.Mui-selected, &.Mui-selected:hover': { color: meta.color } }}>
+                  {meta.label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </Box>
           <Divider />
-          <Stack spacing={1}>
-            {lead.contact_email && (
-              <Button variant="ghost" startIcon={<MailOutlineRoundedIcon />} href={`mailto:${lead.contact_email}`}
-                sx={{ justifyContent: 'flex-start' }}>
-                {lead.contact_email}
-              </Button>
-            )}
-            {lead.contact_phone && (
-              <>
-                <Button variant="ghost" startIcon={<PhoneRoundedIcon />} href={`tel:${lead.contact_phone}`}
-                  sx={{ justifyContent: 'flex-start' }}>
-                  {lead.contact_phone}
+
+          <Box sx={{ flex: 1, overflowY: 'auto', p: 2.5 }}>
+            <Stack spacing={2.5}>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                {lead.contact_email && (
+                  <Button variant="ghost" size="small" startIcon={<MailOutlineRoundedIcon />} href={`mailto:${lead.contact_email}`}>
+                    Correo
+                  </Button>
+                )}
+                {lead.contact_phone && (
+                  <>
+                    <Button variant="ghost" size="small" startIcon={<PhoneRoundedIcon />} href={`tel:${lead.contact_phone}`}>Llamar</Button>
+                    <Button variant="ghost" size="small" startIcon={<WhatsAppIcon />} href={whatsappLink(lead.contact_phone)}
+                      target="_blank" rel="noopener">
+                      WhatsApp
+                    </Button>
+                  </>
+                )}
+              </Stack>
+
+              <Field label="Interés">{lead.interest}</Field>
+              {lead.message && <Field label="Mensaje"><Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>{lead.message}</Box></Field>}
+              {lead.assessment && (
+                <Field label="Diagnóstico relacionado">
+                  {lead.assessment.title} ·{' '}
+                  <Box component="b" sx={{ color: bandColors[lead.assessment.color], ...tabular }}>{lead.assessment.score}</Box>
+                  {lead.assessment.band && ` · ${lead.assessment.band}`}
+                </Field>
+              )}
+              <Field label="Contacto">
+                <Stack spacing={0.25}>
+                  {lead.contact_email && <span>{lead.contact_email}</span>}
+                  {lead.contact_phone && <span>{lead.contact_phone}</span>}
+                  {!lead.contact_email && !lead.contact_phone && <span>—</span>}
+                </Stack>
+              </Field>
+              <Field label="Seguimiento">
+                Recibido {formatDateTime(lead.created_at)} · {LEAD_SOURCE[lead.source] || lead.source}
+                {lead.updated_at && lead.updated_at !== lead.created_at && (
+                  <Box component="span" sx={{ display: 'block', color: palette.textMuted }}>
+                    Último cambio {formatDateTime(lead.updated_at)}
+                  </Box>
+                )}
+              </Field>
+              {lead.participant_id && (
+                <Button component={RouterLink} to={`/staff/invitados?q=${encodeURIComponent(lead.contact_name)}`}
+                  startIcon={<PersonOutlineRoundedIcon />} sx={{ alignSelf: 'flex-start', color: palette.textSecondary }}>
+                  Ver invitado
                 </Button>
-                <Button variant="ghost" startIcon={<WhatsAppIcon />} href={whatsappLink(lead.contact_phone)}
-                  target="_blank" rel="noopener" sx={{ justifyContent: 'flex-start' }}>
-                  Escribir por WhatsApp
-                </Button>
-              </>
-            )}
-          </Stack>
+              )}
+            </Stack>
+          </Box>
         </Stack>
       )}
     </Drawer>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <Box>
+      <Typography variant="caption" sx={{ color: palette.textMuted }}>{label}</Typography>
+      <Typography variant="body2" component="div" sx={{ mt: 0.25 }}>{children}</Typography>
+    </Box>
   );
 }
