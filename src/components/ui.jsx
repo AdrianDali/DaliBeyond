@@ -15,7 +15,7 @@ export function Overline({ children, color = palette.textSecondary, sx, ...props
 /** Tarjeta de sección con borde tenue y esquinas amplias, como en los resultados. */
 export function Panel({ title, titleColor, children, sx, padding = 3, ...props }) {
   return (
-    <Paper sx={{ borderRadius: '22px', p: padding, backgroundColor: palette.surface, ...sx }} {...props}>
+    <Paper sx={{ borderRadius: '16px', p: padding, backgroundColor: palette.surface, ...sx }} {...props}>
       {title && <Overline color={titleColor} sx={{ mb: 2 }}>{title}</Overline>}
       {children}
     </Paper>

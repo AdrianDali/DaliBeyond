@@ -1,30 +1,76 @@
 /**
- * Paleta de Beyond 2027, tomada de los mockups de B27 Pulse (07/12/2026):
- * fondo casi negro, tarjetas grafito con borde tenue, verde menta para acentos y avance,
- * amarillo para el puntaje y botones principales color hueso con texto oscuro.
+ * Design tokens de Beyond 2027.
+ *
+ * Base: los mockups de B27 Pulse (07/12/2026). Fondo carbón, superficies grafito apenas
+ * diferenciadas, verde menta como color de identidad y botones principales color hueso.
+ * Todo lo visual sale de aquí; los componentes no deben inventar colores, radios ni tiempos.
  */
+
+// ─── Color ──────────────────────────────────────────────────────────────────────────────────
+
 export const palette = {
+  // Fondos y superficies, de más profundo a más elevado.
   bg: '#0B0D0D',
-  bgElevated: '#101314',
-  surface: '#131718',
-  surfaceAlt: '#171B1D',
-  surfaceSelected: '#16231C',
-  border: 'rgba(255, 255, 255, 0.10)',
-  borderStrong: 'rgba(255, 255, 255, 0.18)',
+  bgElevated: '#0F1213', // sidebar, barras fijas, inputs
+  surface: '#131718', // tarjetas
+  surfaceAlt: '#181D1F', // hover de filas, tooltips, menús
+  surfaceRaised: '#1D2325', // elementos sobre una tarjeta (chips, celdas destacadas)
+  surfaceSelected: '#14251C', // fila o ítem seleccionado / activo
+
+  border: 'rgba(255, 255, 255, 0.08)',
+  borderStrong: 'rgba(255, 255, 255, 0.16)',
+  divider: 'rgba(255, 255, 255, 0.06)',
+
+  // Identidad
   mint: '#5EDC97',
-  mintSoft: 'rgba(94, 220, 151, 0.14)',
+  mintSoft: 'rgba(94, 220, 151, 0.12)',
   mintDeep: '#2F8F5E',
   yellow: '#FFD54F',
   orange: '#FF9F5A',
   red: '#F26B6B',
   blue: '#6FB7FF',
+  violet: '#A99BFF',
+
   bone: '#EEF0EC',
   boneHover: '#FFFFFF',
-  ink: '#111314',
+  ink: '#0E1011',
+
+  // Texto. Contraste sobre `bg`: text 17:1, textSecondary 8.6:1, textMuted 5.1:1 (AA).
   text: '#F2F3F1',
-  textSecondary: '#A3A9AC',
-  textMuted: '#6E7578',
-  track: '#262B2E',
+  textSecondary: '#A6ACAF',
+  textMuted: '#80878A',
+
+  track: '#242A2D',
+};
+
+/** '#5EDC97' + 0.12 → 'rgba(94, 220, 151, 0.12)'. Acepta solo hex de 6 dígitos. */
+export function hexAlpha(hex, alpha) {
+  const value = hex.replace('#', '');
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+const tone = (fg, bgAlpha = 0.12, borderAlpha = 0.32) => ({
+  fg,
+  bg: hexAlpha(fg, bgAlpha),
+  border: hexAlpha(fg, borderAlpha),
+});
+
+/**
+ * Estados semánticos. Cada uno trae color de texto/ícono, fondo y borde para chips y avisos.
+ * Siempre se muestran con etiqueta o ícono además del color (WCAG 1.4.1).
+ */
+export const status = {
+  success: tone(palette.mint), // correcto, en línea, aprobado
+  warning: tone(palette.yellow), // advertencia, inestable, por revisar
+  danger: tone(palette.red), // error, rechazado, fuera de línea
+  info: tone(palette.blue), // información, contactado
+  progress: tone(palette.violet), // en proceso, en curso
+  pending: tone(palette.orange), // pendiente de acción
+  neutral: tone(palette.textSecondary, 0.1, 0.24), // sin datos, desconocido, cerrado
+  offline: tone(palette.textMuted, 0.1, 0.24), // inactivo / sin configurar
 };
 
 /** Colores de nivel que manda el backend (ResultBand.color y DimensionScore). */
@@ -47,7 +93,10 @@ export const severityColors = {
   MEDIA: palette.orange,
 };
 
-/** Colores de cada monolito en las gráficas del panel de staff. */
+/**
+ * Identidad de cada monolito. Solo se usa donde ayuda a reconocer la estación
+ * (gráficas, bitácora, encabezado de su tarjeta), nunca como color de estado.
+ */
 export const stationColors = {
   M01: palette.mint,
   M02: palette.yellow,
@@ -55,6 +104,58 @@ export const stationColors = {
   M04: palette.orange,
 };
 
+// ─── Tipografía ─────────────────────────────────────────────────────────────────────────────
+
 export const fonts = {
   body: '"Roboto", "Helvetica Neue", Arial, sans-serif',
+  mono: '"SFMono-Regular", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, monospace',
+};
+
+/** Escala tipográfica del panel (rem). Las pantallas públicas usan su propia escala en vw. */
+export const type = {
+  caption: '0.75rem', // 12
+  small: '0.8125rem', // 13
+  body: '0.875rem', // 14
+  bodyLg: '1rem', // 16
+  title: '1.125rem', // 18
+  heading: '1.375rem', // 22
+  metric: '1.75rem', // 28
+  display: '2.25rem', // 36
+};
+
+/** Números que se comparan entre filas o se actualizan en vivo: ancho fijo para que no "bailen". */
+export const tabular = { fontVariantNumeric: 'tabular-nums', fontFeatureSettings: '"tnum"' };
+
+// ─── Forma, espacio y movimiento ────────────────────────────────────────────────────────────
+
+/** Radios en px. Tarjetas 12, controles 8, chips 6. */
+export const radius = { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, pill: 999 };
+
+/** Espaciado: múltiplos de 4 px. En `sx` se usa la escala de MUI (1 = 8 px, 0.5 = 4 px). */
+export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 };
+
+export const iconSize = { sm: 16, md: 20, lg: 24 };
+
+/** Duraciones cortas (120–250 ms) y una sola curva. Se anulan con prefers-reduced-motion. */
+export const motion = {
+  fast: 120,
+  base: 180,
+  slow: 250,
+  easing: 'cubic-bezier(0.2, 0, 0, 1)',
+};
+
+export const transition = (props = ['background-color', 'border-color', 'color'], ms = motion.base) =>
+  props.map((p) => `${p} ${ms}ms ${motion.easing}`).join(', ');
+
+/** Anillo de foco visible para teclado (WCAG 2.4.7). */
+export const focusRing = {
+  outline: `2px solid ${palette.mint}`,
+  outlineOffset: 2,
+};
+
+export const layout = {
+  sidebar: 248,
+  sidebarCollapsed: 68,
+  topbar: 56,
+  contentMax: 1680,
 };
