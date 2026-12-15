@@ -182,15 +182,18 @@ function Idle({ played, stateKey, fallback, anchorRef }) {
         <Typography component="h1" sx={{
           fontSize: 'min(7.6vw, 13.51vh)', fontWeight: 800, lineHeight: 0.9, letterSpacing: '-0.045em', mt: '3vh',
           background: `linear-gradient(180deg, ${palette.text} 30%, rgba(242,243,241,0.55))`, WebkitBackgroundClip: 'text',
-          backgroundClip: 'text', color: 'transparent', pb: '0.06em',
+          backgroundClip: 'text', color: 'transparent', pb: '0.18em', mb: '-0.12em', // el degradado se recorta a la caja: espacio para el trazo de la «g»
           '@media (orientation: portrait)': { fontSize: 'min(14vw, 24.89vh)' },
         }}>
           Beyond<br />Challenge
         </Typography>
-        <Typography sx={{ fontSize: 'max(18px, min(1.6vw, 2.84vh))', color: palette.textSecondary, mt: '3vh', maxWidth: '36vw', lineHeight: 1.4,
-          '@media (orientation: portrait)': { fontSize: 'min(3.4vw, 6.05vh)', maxWidth: 'none' } }}>
-          {recognized ? 'Tu cubo está conectado. Presiona el botón del monolito para comenzar.' : 'Descubre la segunda vida de los materiales en 30 segundos.'}
-        </Typography>
+        {/* Solo hay subtítulo cuando el cubo ya fue reconocido (requiere el evento del backend). */}
+        {recognized && (
+          <Typography sx={{ fontSize: 'max(18px, min(1.6vw, 2.84vh))', color: palette.textSecondary, mt: '3vh', maxWidth: '36vw', lineHeight: 1.4,
+            '@media (orientation: portrait)': { fontSize: 'min(3.4vw, 6.05vh)', maxWidth: 'none' } }}>
+            Tu cubo está conectado. Presiona el botón del monolito para comenzar.
+          </Typography>
+        )}
 
         <Box sx={{ '@media (orientation: portrait)': { display: 'none' } }}>
           <Steps active={active} />
