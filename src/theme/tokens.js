@@ -136,12 +136,20 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12
 
 export const iconSize = { sm: 16, md: 20, lg: 24 };
 
-/** Duraciones cortas (120–250 ms) y una sola curva. Se anulan con prefers-reduced-motion. */
+/**
+ * Duraciones en ms. Las CSS (fast/base/slow) cubren hover, foco y cambios de color; el resto las
+ * usa Motion (theme/motion.js). Todo se anula o se reduce con prefers-reduced-motion.
+ */
 export const motion = {
-  fast: 120,
-  base: 180,
-  slow: 250,
+  fast: 120, // presión, cambios de color
+  base: 180, // hover y foco
+  slow: 250, // cambios de estado
+  drawer: 300, // paneles laterales y diálogos
+  layout: 320, // reacomodo de listas y rejillas
+  enter: 420, // entrada inicial de una vista
   easing: 'cubic-bezier(0.2, 0, 0, 1)',
+  easingOut: 'cubic-bezier(0, 0, 0, 1)',
+  easingIn: 'cubic-bezier(0.3, 0, 1, 1)',
 };
 
 export const transition = (props = ['background-color', 'border-color', 'color'], ms = motion.base) =>

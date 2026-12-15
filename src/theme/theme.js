@@ -80,7 +80,9 @@ const theme = createTheme({
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
-        root: { borderRadius: radius.md, textTransform: 'none', minHeight: 40, transition: transition(),
+        root: { borderRadius: radius.md, textTransform: 'none', minHeight: 40,
+          transition: `${transition()}, transform ${motion.fast}ms ${motion.easing}`,
+          '&:active:not(.Mui-disabled)': { transform: 'scale(0.98)' },
           '&.Mui-focusVisible': focusRing },
         sizeSmall: { minHeight: 32, fontSize: type.small, paddingInline: 12 },
         sizeLarge: { minHeight: 52, fontSize: '1rem', borderRadius: radius.lg },
@@ -202,9 +204,11 @@ const theme = createTheme({
       },
     },
     MuiDialog: {
+      defaultProps: { transitionDuration: { enter: motion.drawer, exit: motion.base } },
       styleOverrides: { paper: { backgroundColor: palette.surface, borderRadius: radius.xl } },
     },
     MuiDrawer: {
+      defaultProps: { transitionDuration: { enter: motion.drawer, exit: motion.slow } },
       styleOverrides: { paper: { backgroundColor: palette.bgElevated, borderRadius: 0 } },
     },
     MuiAlert: {
