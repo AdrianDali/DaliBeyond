@@ -19,16 +19,25 @@ export default function SceneView({ state, clockOffset }) {
 function Idle({ played }) {
   return (
     <Stack sx={{ alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center', position: 'relative',
-      background: `radial-gradient(60vw 60vh at 50% 55%, ${palette.mintSoft}, transparent 70%), ${palette.bg}` }}>
+      background: `radial-gradient(60vw 60vh at 50% 55%, ${palette.mintSoft}, transparent 70%), ${palette.bg}`,
+      animation: 'idleIn 600ms ease-out', '@keyframes idleIn': { from: { opacity: 0 }, to: { opacity: 1 } } }}>
       <Rings />
       <Box sx={{ position: 'relative' }}>
         <BrandLine sx={{ fontSize: '1.2vw' }} />
         <Typography sx={{ fontSize: '7vw', fontWeight: 700, lineHeight: 1, mt: '3vh', letterSpacing: '-0.02em' }}>
           BEYOND CHALLENGE
         </Typography>
-        <Typography sx={{ fontSize: '2vw', color: palette.textSecondary, mt: '3vh' }}>
-          Acerca tu cubo al monolito y presiona el botón
-        </Typography>
+        <Stack component="ol" direction="row" spacing="3vw" sx={{ justifyContent: 'center', listStyle: 'none', p: 0, m: 0, mt: '6vh' }}>
+          {['Acerca tu cubo al monolito M03', 'Presiona el botón', 'Mira la pantalla'].map((step, index) => (
+            <Stack component="li" key={step} direction="row" spacing="0.8vw" sx={{ alignItems: 'center' }}>
+              <Box aria-hidden sx={{ width: '2.6vw', height: '2.6vw', borderRadius: '50%', display: 'grid', placeItems: 'center',
+                border: `2px solid ${palette.mint}`, color: palette.mint, fontWeight: 700, fontSize: '1.2vw' }}>
+                {index + 1}
+              </Box>
+              <Typography sx={{ fontSize: '1.5vw', color: palette.textSecondary }}>{step}</Typography>
+            </Stack>
+          ))}
+        </Stack>
         {played > 0 && (
           <Typography sx={{ fontSize: '1.2vw', color: palette.textMuted, mt: '5vh' }}>
             {played} {played === 1 ? 'reto jugado' : 'retos jugados'} hoy
@@ -73,6 +82,9 @@ function Playing({ current, clockOffset }) {
   const remaining = Math.max(0, Math.ceil((end - now) / 1000));
   const progress = Math.min(1, Math.max(0, (now - start) / (end - start || 1)));
   const showVideo = config.video && !videoFailed;
+
+  // La escena terminó en la TV pero el servidor aún no la cierra (máx. un ciclo de polling): cierre.
+  if (remaining === 0) return <Outro player={player} />;
 
   return (
     <Box sx={{ position: 'relative', height: '100%', overflow: 'hidden' }}>
@@ -164,5 +176,24 @@ function Materials() {
         }} />
       ))}
     </Box>
+  );
+}
+
+/** Cierre breve entre el fin de la escena y el regreso al estado de espera. */
+function Outro({ player }) {
+  return (
+    <Stack sx={{ alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center',
+      background: `radial-gradient(50vw 50vh at 50% 50%, ${palette.mintSoft}, transparent 70%), ${palette.bg}`,
+      animation: 'outroIn 400ms ease-out', '@keyframes outroIn': { from: { opacity: 0, transform: 'scale(.98)' }, to: { opacity: 1, transform: 'none' } } }}>
+      <Typography sx={{ fontSize: '1.3vw', letterSpacing: '0.4em', textTransform: 'uppercase', color: palette.mint }}>
+        Reto completado
+      </Typography>
+      <Typography sx={{ fontSize: '6vw', fontWeight: 700, lineHeight: 1.05, mt: '2vh', letterSpacing: '-0.02em' }}>
+        ¡Gracias por jugar{player?.first_name ? `, ${player.first_name}` : ''}!
+      </Typography>
+      <Typography sx={{ fontSize: '1.8vw', color: palette.textSecondary, mt: '3vh' }}>
+        Cada material que regresa al ciclo cuenta.
+      </Typography>
+    </Stack>
   );
 }

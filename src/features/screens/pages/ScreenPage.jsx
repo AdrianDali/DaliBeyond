@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, IconButton, Stack, Typography } from '@mui/material';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
+import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import { useParams, useSearchParams } from 'react-router-dom';
 
 import { createScreenApi } from '../../../api/screens';
-import { BrandLine, LoadingState, StatusDot } from '../../../components/ui';
 import { usePolling } from '../../../hooks/usePolling';
 import { palette } from '../../../theme/tokens';
 import { clearScreenKey, getScreenKey, setScreenKey } from '../../../utils/storage';
+import PublicState from '../components/PublicState';
 import SceneView from '../components/SceneView';
 import WallView from '../components/WallView';
 
 const POLL_MS = 2500;
-const WALL_LIMIT = 40;
+const WALL_LIMIT = 60;
+/** Fallas seguidas antes de avisar que se perdió la conexión (≈ 7 s). */
+const OFFLINE_AFTER = 3;
+/** Tras 2 min sin servidor, la pantalla pasa a "Volvemos en un momento" en lugar de mostrar datos viejos. */
+const OUTAGE_MS = 120000;
 
 /**
  * Vista para TV o proyector: /screen/:code?key=… La primera vez la key llega en la URL; se guarda
- * en localStorage y se quita de la barra de direcciones (docs/api.md §4).
+ * en localStorage y se quita de la barra de direcciones (docs/api.md §4). La pantalla nunca muestra
+ * información técnica: las instrucciones de configuración están en el panel de staff.
  */
 export default function ScreenPage() {
   const { code } = useParams();
@@ -35,7 +41,13 @@ export default function ScreenPage() {
 
   useWakeLock();
 
-  if (!key) return <ScreenSetup code={code} />;
+  if (!key) {
+    return (
+      <ScreenShell>
+        <PublicState title="Pantalla en preparación" message="En unos momentos comenzará la experiencia Beyond 2027." code={code} />
+      </ScreenShell>
+    );
+  }
   return <ScreenRunner key={key} code={code} screenKey={key} onInvalidKey={() => {
     clearScreenKey(code);
     setKey(null);
@@ -48,16 +60,23 @@ function ScreenRunner({ code, screenKey, onInvalidKey }) {
   const [items, setItems] = useState([]);
   const [freshIds, setFreshIds] = useState(() => new Set());
   const [offline, setOffline] = useState(false);
+  const [outage, setOutage] = useState(false);
   const [clockOffset, setClockOffset] = useState(0);
   const lastId = useRef(0);
   const failures = useRef(0);
+  const outageTimer = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(outageTimer.current), []);
 
   const poll = useCallback(async () => {
     try {
       const params = state?.kind === 'COLLECTIVE_WALL' && lastId.current ? { after: lastId.current } : {};
       const next = await api.state(params);
       failures.current = 0;
+      window.clearTimeout(outageTimer.current);
+      outageTimer.current = null;
       setOffline(false);
+      setOutage(false);
       if (!next) return;
       setClockOffset(new Date(next.server_time).getTime() - Date.now());
       if (next.kind === 'COLLECTIVE_WALL') {
@@ -79,29 +98,45 @@ function ScreenRunner({ code, screenKey, onInvalidKey }) {
         return;
       }
       failures.current += 1;
-      if (failures.current >= 3) setOffline(true);
+      if (failures.current >= OFFLINE_AFTER) {
+        setOffline(true);
+        if (!outageTimer.current) outageTimer.current = window.setTimeout(() => setOutage(true), OUTAGE_MS);
+      }
       throw error;
     }
   }, [api, state, onInvalidKey]);
 
   usePolling(poll, POLL_MS, { pauseWhenHidden: false });
 
-  if (!state) return <ScreenShell><LoadingState label={`Conectando pantalla ${code}…`} minHeight="100vh" /></ScreenShell>;
+  let content;
+  if (!state) {
+    content = offline
+      ? <PublicState title="Reconectando" message="Estamos recuperando la conexión con el evento." tone={palette.yellow} busy code={code} />
+      : <PublicState title="Conectando" message="Preparando la experiencia Beyond 2027." busy code={code} />;
+  } else if (outage) {
+    content = <PublicState title="Volvemos en un momento" message="Esta pantalla se está reconectando. Gracias por tu paciencia." busy code={code} />;
+  } else {
+    content = state.kind === 'COLLECTIVE_WALL'
+      ? <WallView state={state} items={items} freshIds={freshIds} />
+      : <SceneView state={state} clockOffset={clockOffset} />;
+  }
 
-  return (
-    <ScreenShell offline={offline}>
-      {state.kind === 'COLLECTIVE_WALL' ? (
-        <WallView state={state} items={items} freshIds={freshIds} />
-      ) : (
-        <SceneView state={state} clockOffset={clockOffset} />
-      )}
-    </ScreenShell>
-  );
+  return <ScreenShell offline={offline && Boolean(state) && !outage}>{content}</ScreenShell>;
 }
 
 function ScreenShell({ children, offline = false }) {
   const [showControls, setShowControls] = useState(false);
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
   const hideTimer = useRef(null);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      window.clearTimeout(hideTimer.current);
+    };
+  }, []);
 
   const onMove = () => {
     setShowControls(true);
@@ -114,37 +149,25 @@ function ScreenShell({ children, offline = false }) {
   };
 
   return (
-    <Box onMouseMove={onMove} sx={{ position: 'fixed', inset: 0, overflow: 'hidden', backgroundColor: palette.bg,
+    <Box component="main" onMouseMove={onMove} sx={{ position: 'fixed', inset: 0, overflow: 'hidden', backgroundColor: palette.bg,
       cursor: showControls ? 'default' : 'none', userSelect: 'none' }}>
       {children}
-      {offline && (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', position: 'absolute', top: 16, right: 16,
-          px: 2, py: 1, borderRadius: 99, backgroundColor: 'rgba(0,0,0,.6)', border: `1px solid ${palette.border}` }}>
-          <StatusDot color={palette.red} size={8} pulse />
-          <Typography variant="caption">Sin conexión · reintentando</Typography>
-        </Stack>
-      )}
-      <IconButton aria-label="Pantalla completa" onClick={toggleFullscreen}
-        sx={{ position: 'absolute', bottom: 16, right: 16, opacity: showControls ? 1 : 0, transition: 'opacity 300ms',
-          backgroundColor: 'rgba(255,255,255,.08)' }}>
-        <FullscreenRoundedIcon />
+      {/* Aviso discreto: la pantalla sigue mostrando lo último mientras reintenta. */}
+      <Stack role="status" aria-live="polite" direction="row" spacing="0.6vw" sx={{
+        alignItems: 'center', position: 'absolute', top: '2.5vh', right: '2vw', px: '1vw', py: '0.8vh', borderRadius: 99,
+        backgroundColor: 'rgba(11,13,13,.8)', border: `1px solid ${palette.border}`, backdropFilter: 'blur(6px)',
+        opacity: offline ? 1 : 0, transform: offline ? 'none' : 'translateY(-8px)', transition: 'opacity 250ms, transform 250ms',
+        pointerEvents: 'none',
+      }}>
+        <Box sx={{ width: '0.6vw', height: '0.6vw', minWidth: 8, minHeight: 8, borderRadius: '50%', backgroundColor: palette.yellow }} />
+        <Typography sx={{ fontSize: 'clamp(0.75rem, 0.9vw, 1.6rem)', color: palette.textSecondary }}>Reconectando…</Typography>
+      </Stack>
+      <IconButton aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={toggleFullscreen}
+        sx={{ position: 'absolute', bottom: 16, right: 16, opacity: showControls ? 1 : 0, transition: 'opacity 250ms',
+          backgroundColor: 'rgba(255,255,255,.08)', '&:focus-visible': { opacity: 1 } }}>
+        {fullscreen ? <FullscreenExitRoundedIcon /> : <FullscreenRoundedIcon />}
       </IconButton>
     </Box>
-  );
-}
-
-function ScreenSetup({ code }) {
-  return (
-    <ScreenShell>
-      <Stack spacing={3} sx={{ justifyContent: 'center', height: '100%', px: '8vw' }}>
-        <BrandLine />
-        <Typography sx={{ fontSize: 'clamp(2rem, 4vw, 4rem)', lineHeight: 1.1 }}>Pantalla {code} sin configurar</Typography>
-        <Typography color="text.secondary" sx={{ fontSize: 'clamp(1rem, 1.6vw, 1.6rem)', maxWidth: '60vw' }}>
-          Abre esta pantalla con la URL que incluye su API key (<code>/screen/{code}?key=…</code>). La key se genera en
-          Django Admin → Pantallas, y queda guardada en este navegador.
-        </Typography>
-      </Stack>
-    </ScreenShell>
   );
 }
 
