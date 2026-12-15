@@ -2,11 +2,16 @@ import * as THREE from 'three';
 
 /**
  * Grabados de las caras del cubo. Se dibujan una vez en un canvas 2D y se usan como textura de
- * planos pegados a cada cara: rotan con la geometría y respetan su perspectiva (no son HTML).
+ * las ventanas de vidrio de cada panel: rotan con la geometría y respetan su perspectiva.
  * Son blancos sobre transparente; el color lo pone el material (verde Rennueva u otro acabado).
+ *
+ * Cada cara tiene un concepto propio y legible a distancia (sin texto diminuto):
+ *   +Z identidad y participación (B27) · +X conectividad (NFC) · +Y circularidad
+ *   −Y materiales (capas) · −X innovación (circuito + RENNUEVA) · −Z transformación (□ → ○)
  */
 
-const SIZE = 512;
+const SIZE = 1024;
+const C = SIZE / 2;
 const FONT = '"Inter", "Roboto", system-ui, sans-serif';
 
 function canvasTexture(draw) {
@@ -18,22 +23,29 @@ function canvasTexture(draw) {
     ctx.clearRect(0, 0, SIZE, SIZE);
     ctx.strokeStyle = '#fff';
     ctx.fillStyle = '#fff';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 1;
+    ctx.letterSpacing = '0px';
     draw(ctx);
   };
   paint();
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   // Repinta cuando la tipografía termina de cargar (la primera vez puede usar la de respaldo).
   document.fonts?.ready.then(() => { paint(); texture.needsUpdate = true; });
   return texture;
 }
 
-/** Marco fino con esquinas, común a todas las caras: da el carácter de "artefacto diseñado". */
-function frame(ctx, inset = 34) {
+/** Marcas de registro en las esquinas y una retícula de escala: lenguaje común de "pieza técnica". */
+function frame(ctx) {
+  const inset = 56;
   const s = SIZE - inset * 2;
-  const c = 46;
-  ctx.lineWidth = 3;
+  const c = 84;
+  ctx.lineWidth = 5;
   ctx.globalAlpha = 0.55;
   for (const [x, y, dx, dy] of [[inset, inset, 1, 1], [inset + s, inset, -1, 1], [inset, inset + s, 1, -1], [inset + s, inset + s, -1, -1]]) {
     ctx.beginPath();
@@ -42,57 +54,93 @@ function frame(ctx, inset = 34) {
     ctx.lineTo(x + c * dx, y);
     ctx.stroke();
   }
+  ctx.globalAlpha = 0.3;
+  for (let i = 1; i < 8; i++) {
+    const t = inset + (s * i) / 8;
+    ctx.fillRect(t - 2, inset - 14, 4, i % 4 ? 8 : 16);
+    ctx.fillRect(t - 2, inset + s + 6, 4, i % 4 ? 8 : 16);
+  }
   ctx.globalAlpha = 1;
 }
 
-function nfcWaves(ctx, cx, cy, scale = 1, count = 3) {
-  ctx.lineCap = 'round';
-  for (let i = 0; i < count; i++) {
-    ctx.lineWidth = 14 * scale;
-    ctx.globalAlpha = 1 - i * 0.22;
-    ctx.beginPath();
-    ctx.arc(cx, cy, (46 + i * 44) * scale, -Math.PI / 4, Math.PI / 4);
-    ctx.stroke();
-  }
+function label(ctx, text, y, size = 52, spacing = 18, alpha = 0.75) {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 ${size}px ${FONT}`;
+  ctx.letterSpacing = `${spacing}px`;
+  ctx.globalAlpha = alpha;
+  ctx.fillText(text, C + spacing / 2, y);
   ctx.globalAlpha = 1;
+  ctx.letterSpacing = '0px';
+}
+
+function arrowHead(ctx, x, y, angle, size) {
   ctx.beginPath();
-  ctx.arc(cx, cy, 14 * scale, 0, Math.PI * 2);
+  ctx.moveTo(x + Math.cos(angle) * size, y + Math.sin(angle) * size);
+  ctx.lineTo(x + Math.cos(angle + 2.5) * size, y + Math.sin(angle + 2.5) * size);
+  ctx.lineTo(x + Math.cos(angle - 2.5) * size, y + Math.sin(angle - 2.5) * size);
+  ctx.closePath();
   ctx.fill();
 }
 
+/** Cuadrado con esquinas redondeadas (arcTo: compatible con navegadores de TV antiguos). */
+function roundedSquare(ctx, cx, cy, size, r) {
+  const h = size / 2;
+  const radius = Math.max(0.01, Math.min(r, h));
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - h);
+  ctx.arcTo(cx + h, cy - h, cx + h, cy + h, radius);
+  ctx.arcTo(cx + h, cy + h, cx - h, cy + h, radius);
+  ctx.arcTo(cx - h, cy + h, cx - h, cy - h, radius);
+  ctx.arcTo(cx - h, cy - h, cx + h, cy - h, radius);
+  ctx.closePath();
+}
+
 export function createFaceTextures() {
+  // +Z · identidad y participación
   const front = canvasTexture((ctx) => {
     frame(ctx);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `800 210px ${FONT}`;
-    ctx.fillText('B27', SIZE / 2, SIZE / 2 - 10);
-    ctx.font = `600 30px ${FONT}`;
-    ctx.globalAlpha = 0.7;
-    ctx.letterSpacing = '12px';
-    ctx.fillText('BEYOND 2027', SIZE / 2 + 6, SIZE / 2 + 128);
-    ctx.globalAlpha = 1;
+    ctx.font = `800 400px ${FONT}`;
+    ctx.letterSpacing = '-8px';
+    ctx.fillText('B27', C - 4, C - 30);
+    ctx.lineWidth = 6;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(C - 250, C + 190);
+    ctx.lineTo(C + 250, C + 190);
+    ctx.stroke();
+    label(ctx, 'BEYOND 2027', C + 270, 60, 22, 0.8);
   });
 
+  // +X · conectividad (punto de lectura NFC)
   const nfc = canvasTexture((ctx) => {
     frame(ctx);
-    nfcWaves(ctx, SIZE / 2 - 40, SIZE / 2, 1.25);
-    ctx.textAlign = 'center';
-    ctx.font = `700 34px ${FONT}`;
-    ctx.globalAlpha = 0.75;
-    ctx.letterSpacing = '10px';
-    ctx.fillText('NFC', SIZE / 2 + 5, SIZE - 86);
+    const cx = C - 70;
+    for (let i = 0; i < 4; i++) {
+      ctx.lineWidth = 26;
+      ctx.globalAlpha = 1 - i * 0.2;
+      ctx.beginPath();
+      ctx.arc(cx, C - 40, 90 + i * 86, -Math.PI / 4, Math.PI / 4);
+      ctx.stroke();
+    }
     ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(cx, C - 40, 32, 0, Math.PI * 2);
+    ctx.fill();
+    label(ctx, 'NFC', SIZE - 190, 72, 26, 0.85);
   });
 
+  // −X · innovación (trazas de circuito)
   const circuit = canvasTexture((ctx) => {
     frame(ctx);
-    ctx.lineWidth = 4;
-    ctx.globalAlpha = 0.6;
+    ctx.lineWidth = 9;
+    ctx.globalAlpha = 0.7;
     const paths = [
-      [[96, 150], [210, 150], [250, 190], [416, 190]],
-      [[96, 256], [180, 256], [220, 296], [330, 296], [360, 266], [416, 266]],
-      [[96, 362], [260, 362], [300, 322], [416, 322]],
+      [[190, 270], [420, 270], [500, 350], [834, 350]],
+      [[190, 480], [350, 480], [430, 560], [650, 560], [710, 500], [834, 500]],
+      [[190, 690], [520, 690], [600, 610], [834, 610]],
     ];
     for (const path of paths) {
       ctx.beginPath();
@@ -100,61 +148,90 @@ export function createFaceTextures() {
       ctx.stroke();
       for (const [x, y] of [path[0], path[path.length - 1]]) {
         ctx.beginPath();
-        ctx.arc(x, y, 9, 0, Math.PI * 2);
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    ctx.globalAlpha = 0.8;
-    ctx.textAlign = 'center';
-    ctx.font = `600 28px ${FONT}`;
-    ctx.letterSpacing = '12px';
-    ctx.fillText('RENNUEVA', SIZE / 2 + 6, SIZE - 70);
+    ctx.globalAlpha = 1;
+    label(ctx, 'RENNUEVA', SIZE - 170, 56, 20, 0.8);
+  });
+
+  // +Y · circularidad (tres flechas en ciclo)
+  const circular = canvasTexture((ctx) => {
+    frame(ctx);
+    const r = 250;
+    ctx.lineWidth = 30;
+    for (let i = 0; i < 3; i++) {
+      const a0 = (i * Math.PI * 2) / 3 + 0.22;
+      const a1 = a0 + (Math.PI * 2) / 3 - 0.55;
+      ctx.globalAlpha = 0.95 - i * 0.12;
+      ctx.beginPath();
+      ctx.arc(C, C, r, a0, a1);
+      ctx.stroke();
+      arrowHead(ctx, C + Math.cos(a1) * r, C + Math.sin(a1) * r, a1 + Math.PI / 2, 52);
+    }
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(C, C, 40, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalAlpha = 1;
   });
 
-  const grid = canvasTexture((ctx) => {
+  // −Y · materiales (capas apiladas, cada una con una trama distinta)
+  const layers = canvasTexture((ctx) => {
     frame(ctx);
-    ctx.globalAlpha = 0.5;
-    for (let x = 0; x < 7; x++) {
-      for (let y = 0; y < 7; y++) {
-        const on = (x * 3 + y * 5) % 7 < 2;
-        ctx.globalAlpha = on ? 0.95 : 0.28;
+    const w = 600;
+    const h = 92;
+    for (let i = 0; i < 5; i++) {
+      const y = 240 + i * 118;
+      const x = C - w / 2 + (i % 2 ? 30 : -30);
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 7;
+      ctx.strokeRect(x, y, w, h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 5;
+      for (let k = -h; k < w; k += [22, 34, 48, 26, 60][i]) {
         ctx.beginPath();
-        ctx.arc(118 + x * 46, 118 + y * 46, on ? 9 : 5, 0, Math.PI * 2);
-        ctx.fill();
+        if (i % 3 === 0) { ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); } // diagonal
+        else if (i % 3 === 1) { ctx.moveTo(x + k, y); ctx.lineTo(x + k, y + h); } // vertical
+        else { ctx.arc(x + k + 24, y + h / 2, 10, 0, Math.PI * 2); ctx.fill(); } // puntos
+        ctx.stroke();
       }
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   });
 
-  const coil = canvasTexture((ctx) => {
+  // −Z · transformación (una forma que pasa de cuadrado a círculo)
+  const transform = canvasTexture((ctx) => {
     frame(ctx);
-    ctx.lineWidth = 5;
-    for (let i = 0; i < 6; i++) {
-      ctx.globalAlpha = 0.25 + i * 0.1;
-      const inset = 110 + i * 22;
-      ctx.strokeRect(inset, inset, SIZE - inset * 2, SIZE - inset * 2);
+    const steps = 5;
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      const size = 150 - i * 6;
+      const x = 170 + i * 171;
+      const y = C - 40;
+      ctx.globalAlpha = 0.45 + t * 0.55;
+      ctx.lineWidth = 12;
+      roundedSquare(ctx, x, y, size, (size / 2) * t);
+      ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-  });
-
-  const back = canvasTexture((ctx) => {
-    frame(ctx);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 120px ${FONT}`;
-    ctx.globalAlpha = 0.9;
-    ctx.fillText('B27', SIZE / 2, SIZE / 2 - 40);
-    ctx.font = `500 26px ${FONT}`;
     ctx.globalAlpha = 0.6;
-    ctx.letterSpacing = '8px';
-    ctx.fillText('SEGUNDA VIDA', SIZE / 2 + 4, SIZE / 2 + 60);
-    ctx.fillText('DE LOS MATERIALES', SIZE / 2 + 4, SIZE / 2 + 100);
-    ctx.globalAlpha = 1;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(170, C + 110);
+    ctx.lineTo(854, C + 110);
+    ctx.stroke();
+    arrowHead(ctx, 864, C + 110, 0, 26);
+    label(ctx, 'SEGUNDA VIDA', SIZE - 190, 56, 18, 0.8);
   });
 
   // Orden de las caras: +X, -X, +Y, -Y, +Z, -Z
-  return [nfc, circuit, grid, coil, front, back];
+  return [nfc, circuit, circular, layers, front, transform];
 }
 
 /** Degradado radial para el halo (sustituye al bloom: barato y estable en TVs). */

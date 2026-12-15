@@ -85,8 +85,8 @@ function Scene({ input, config, materialOverride, quality, onQuality, reduced, d
 
   // Entradas del estado real → controlador (sin re-render por cuadro).
   useEffect(() => {
-    director.setInput({ ...input, materialOverride: materialOverride || null, transmissionAllowed: profile.transmission });
-  }, [director, input, materialOverride, profile.transmission]);
+    director.setInput({ ...input, materialOverride: materialOverride || null, transmissionAllowed: profile.transmission, envAllowed: profile.env });
+  }, [director, input, materialOverride, profile.transmission, profile.env]);
   useEffect(() => { director.setConfig(config || {}); }, [director, config]);
   useEffect(() => {
     if (directorRef) directorRef.current = director;

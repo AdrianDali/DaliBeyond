@@ -20,6 +20,7 @@ const vertexShader = /* glsl */ `
   uniform float uScale;
   uniform float uPixel;
   uniform float uEnergy;
+  uniform float uSize;
   varying float vAlpha;
 
   void main() {
@@ -36,7 +37,7 @@ const vertexShader = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mv;
     float size = mix(2.2, 3.4, aSeed) * (1.0 + uEnergy * 0.5) * mix(1.0, 1.6, form);
-    gl_PointSize = size * uPixel * (10.0 / -mv.z);
+    gl_PointSize = size * uSize * uPixel * (10.0 / -mv.z);
     vAlpha = mix(0.35, 0.9, aSeed) * mix(0.5, 1.0, form) * (0.6 + uEnergy * 0.4) * mix(1.0, 1.6, form);
   }
 `;
@@ -66,7 +67,13 @@ function randomSurfacePoint(half) {
   return [u, v, s];
 }
 
-export function createParticles(count, half = 1) {
+/**
+ * @param {number} count
+ * @param {{half?: number, rMin?: number, rSpan?: number, height?: number, size?: number}} [options]
+ *   half: medio lado del cubo destino; rMin/rSpan: radio de órbita; height: dispersión vertical;
+ *   size: multiplicador del tamaño de punto (las partículas internas del núcleo son más finas).
+ */
+export function createParticles(count, { half = 1, rMin = 2.2, rSpan = 3.4, height = 1.6, size = 1 } = {}) {
   const geometry = new THREE.BufferGeometry();
   const positions = new Float32Array(count * 3);
   const surface = new Float32Array(count * 3);
@@ -75,8 +82,8 @@ export function createParticles(count, half = 1) {
   for (let i = 0; i < count; i++) {
     const [x, y, z] = randomSurfacePoint(half);
     surface.set([x, y, z], i * 3);
-    const r = 2.2 + Math.pow(Math.random(), 0.7) * 3.4;
-    orbit.set([r, Math.random() * Math.PI * 2, (0.03 + Math.random() * 0.08) * (Math.random() < 0.5 ? -1 : 1), (Math.random() * 2 - 1) * 1.6], i * 4);
+    const r = rMin + Math.pow(Math.random(), 0.7) * rSpan;
+    orbit.set([r, Math.random() * Math.PI * 2, (0.03 + Math.random() * 0.08) * (Math.random() < 0.5 ? -1 : 1), (Math.random() * 2 - 1) * height], i * 4);
     seed[i] = Math.random();
   }
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -84,7 +91,7 @@ export function createParticles(count, half = 1) {
   geometry.setAttribute('aOrbit', new THREE.BufferAttribute(orbit, 4));
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
   // Los vértices se calculan en el shader: el volumen de recorte debe abarcar toda la órbita.
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 12);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), (rMin + rSpan) * 2 + height);
 
   const uniforms = {
     uTime: { value: 0 },
@@ -96,6 +103,7 @@ export function createParticles(count, half = 1) {
     uEnergy: { value: 0 },
     uColor: { value: new THREE.Color('#5EDC97') },
     uOpacity: { value: 1 },
+    uSize: { value: size },
   };
   const material = new THREE.ShaderMaterial({
     vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
