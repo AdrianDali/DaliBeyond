@@ -51,7 +51,7 @@ export default function HomePage() {
                       {q.score}
                     </Typography>
                   ) : (
-                    <Typography variant="body2" color="text.secondary">{STATUS_LABEL[q.status]}</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{STATUS_LABEL[q.status]}</Typography>
                   )}
                 </Stack>
                 <ScoreBar

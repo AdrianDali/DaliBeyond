@@ -130,14 +130,14 @@ function Stepper({ questionnaire }) {
           {step.type === 'result' && result && <ResultStep result={result} />}
         </Box>
 
-        <Stack direction="row" spacing={2} sx={{ mt: 4 }}>
+        <Stack direction="row" spacing={{ xs: 1.5, sm: 2 }} sx={{ mt: 4 }}>
           <Button variant="ghost" size="large" fullWidth onClick={prev} disabled={completing}
-            sx={{ textTransform: 'none', fontWeight: 400, fontSize: '1.15rem' }}>
+            sx={{ textTransform: 'none', fontWeight: 400, fontSize: { xs: '1.05rem', sm: '1.15rem' }, whiteSpace: 'nowrap', px: { xs: 1.5, sm: 3 } }}>
             ← Anterior
           </Button>
           <Button variant="bone" size="large" fullWidth onClick={next}
             disabled={pending || completing || (step.type === 'result' && !result)}
-            sx={{ textTransform: 'none', fontSize: '1.15rem' }}>
+            sx={{ textTransform: 'none', fontSize: { xs: '1.05rem', sm: '1.15rem' }, whiteSpace: 'nowrap', px: { xs: 1.5, sm: 3 } }}>
             {completing ? 'Calculando…' : 'Siguiente →'}
           </Button>
         </Stack>
