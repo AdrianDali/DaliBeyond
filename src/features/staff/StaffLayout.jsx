@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Avatar, Badge, Box, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu,
-  MenuItem, Stack, Tooltip, Typography, useMediaQuery,
+  Avatar, Badge, BottomNavigation, BottomNavigationAction, Box, ButtonBase, Divider, Drawer, IconButton, List,
+  ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Paper, Stack, Tooltip, Typography,
+  useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import SpaceDashboardOutlinedIcon from '@mui/icons-material/SpaceDashboardOutlined';
@@ -12,42 +13,50 @@ import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import KeyboardDoubleArrowLeftRoundedIcon from '@mui/icons-material/KeyboardDoubleArrowLeftRounded';
 import KeyboardDoubleArrowRightRoundedIcon from '@mui/icons-material/KeyboardDoubleArrowRightRounded';
 import UnfoldMoreRoundedIcon from '@mui/icons-material/UnfoldMoreRounded';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { motion as m, useReducedMotion } from 'motion/react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
-import { focusRing, layout, motion, palette, radius, status, tabular, transition, type } from '../../theme/tokens';
+import { useValueChange } from '../../hooks/useValueChange';
+import { duration, ease, spring } from '../../theme/motion';
+import { focusRing, layout, motion, palette, radius, status, transition, type } from '../../theme/tokens';
+import { shortcutLabel } from '../../utils/platform';
+import CommandPalette, { Kbd } from './components/CommandPalette';
 import SyncIndicator from './components/SyncIndicator';
 import { useStaffAuth } from './StaffAuth';
 import { StaffBadgesProvider, useStaffBadges } from './StaffBadges';
 
 const ADMIN_URL = import.meta.env.VITE_ADMIN_URL || '/admin/';
 const COLLAPSE_KEY = 'beyond.staff.sidebarCollapsed';
+/** Alto de la barra inferior en móvil (sin contar el área segura del sistema). */
+const BOTTOM_NAV = 64;
 
 /** Navegación agrupada por propósito. `badge` apunta a un contador de StaffBadges y su tono. */
 const NAV = [
   {
     group: 'Operación del evento',
     items: [
-      { to: '/staff', label: 'Tablero', icon: <SpaceDashboardOutlinedIcon />, end: true },
-      { to: '/staff/invitados', label: 'Invitados', icon: <BadgeOutlinedIcon /> },
+      { to: '/staff', label: 'Tablero', short: 'Tablero', icon: <SpaceDashboardOutlinedIcon />, end: true },
+      { to: '/staff/invitados', label: 'Invitados', short: 'Invitados', icon: <BadgeOutlinedIcon /> },
     ],
   },
   {
     group: 'Participación',
     items: [
-      { to: '/staff/moderacion', label: 'Moderación', icon: <RateReviewOutlinedIcon />,
+      { to: '/staff/moderacion', label: 'Moderación', short: 'Moderar', icon: <RateReviewOutlinedIcon />,
         badge: { key: 'feedbackPending', tone: 'pending', hint: 'por moderar' } },
-      { to: '/staff/leads', label: 'Leads', icon: <HandshakeOutlinedIcon />,
+      { to: '/staff/leads', label: 'Leads', short: 'Leads', icon: <HandshakeOutlinedIcon />,
         badge: { key: 'leadsNew', tone: 'pending', hint: 'sin contactar' } },
     ],
   },
   {
     group: 'Infraestructura',
     items: [
-      { to: '/staff/equipos', label: 'Monolitos y pantallas', icon: <SensorsRoundedIcon />,
+      { to: '/staff/equipos', label: 'Monolitos y pantallas', short: 'Equipos', icon: <SensorsRoundedIcon />,
         badge: { key: 'equipmentDown', tone: 'danger', hint: 'sin conexión' } },
     ],
   },
@@ -58,6 +67,12 @@ const NAV = [
     ],
   },
 ];
+
+const MODULES = NAV.flatMap((section) => section.items.filter((i) => !i.external).map((i) => ({ ...i, group: section.group })));
+
+const isActive = (item, pathname) => (item.end
+  ? pathname.replace(/\/$/, '') === item.to
+  : pathname === item.to || pathname.startsWith(`${item.to}/`));
 
 function readCollapsed(fallback) {
   try {
@@ -73,8 +88,22 @@ export default function StaffLayout() {
   const desktop = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
   const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   // En tablet horizontal arranca colapsado para dar espacio al contenido; luego manda la preferencia.
   const [collapsed, setCollapsed] = useState(() => readCollapsed(!wide));
+  const { pathname } = useLocation();
+
+  // Ctrl/Cmd + K abre la paleta desde cualquier lugar del panel.
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const toggleCollapsed = () => {
     setCollapsed((value) => {
@@ -89,6 +118,10 @@ export default function StaffLayout() {
 
   const isCollapsed = desktop && collapsed;
   const width = isCollapsed ? layout.sidebarCollapsed : layout.sidebar;
+  const openPalette = () => {
+    setMobileOpen(false);
+    setPaletteOpen(true);
+  };
 
   return (
     <StaffBadgesProvider>
@@ -106,35 +139,60 @@ export default function StaffLayout() {
           onClose={() => setMobileOpen(false)}
           slotProps={{ paper: { component: 'nav', 'aria-label': 'Navegación del panel', sx: {
             width: desktop ? width : layout.sidebar, overflowX: 'hidden', borderRight: `1px solid ${palette.border}`,
-            borderTop: 0, borderBottom: 0, borderLeft: 0, transition: transition(['width'], motion.slow),
+            borderTop: 0, borderBottom: 0, borderLeft: 0, transition: transition(['width'], motion.layout),
           } } }}
-          sx={{ width: desktop ? width : 0, flexShrink: 0, transition: transition(['width'], motion.slow) }}
+          // El ancho del contenedor y el del panel cambian juntos y con la misma curva: el contenido
+          // principal se reacomoda en un solo movimiento, sin saltos.
+          sx={{ width: desktop ? width : 0, flexShrink: 0, transition: transition(['width'], motion.layout) }}
         >
-          <Sidebar collapsed={isCollapsed} onNavigate={() => setMobileOpen(false)}
-            onToggle={desktop ? toggleCollapsed : null} />
+          <Sidebar collapsed={isCollapsed} pathname={pathname} onNavigate={() => setMobileOpen(false)}
+            onToggle={desktop ? toggleCollapsed : null} onSearch={openPalette} />
         </Drawer>
 
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           {!desktop && (
             <Stack component="header" direction="row" spacing={1} sx={{
               alignItems: 'center', px: 1, height: layout.topbar, position: 'sticky', top: 0, zIndex: 10,
-              borderBottom: `1px solid ${palette.border}`, backgroundColor: palette.bgElevated,
+              borderBottom: `1px solid ${palette.border}`, backgroundColor: 'rgba(15,18,19,.92)', backdropFilter: 'blur(8px)',
+              pt: 'env(safe-area-inset-top)',
             }}>
               <IconButton aria-label="Abrir menú" onClick={() => setMobileOpen(true)}><MenuRoundedIcon /></IconButton>
               <BrandMark />
-              <Typography sx={{ fontWeight: 600, flex: 1 }}>Beyond 2027</Typography>
+              <Typography sx={{ fontWeight: 600, flex: 1 }} noWrap>{currentTitle(pathname)}</Typography>
+              <IconButton aria-label="Buscar" onClick={openPalette}><SearchRoundedIcon /></IconButton>
               <SyncIndicator compact />
             </Stack>
           )}
           <Box component="main" id="contenido" tabIndex={-1} sx={{
             flex: 1, width: '100%', maxWidth: layout.contentMax, mx: 'auto', outline: 'none',
-            px: { xs: 2, sm: 3, xl: 4 }, py: { xs: 2.5, md: 3.5 },
+            px: { xs: 2, sm: 3, xl: 4 }, pt: { xs: 2.5, md: 3.5 },
+            pb: desktop ? { md: 3.5 } : `calc(${BOTTOM_NAV + 24}px + env(safe-area-inset-bottom))`,
           }}>
-            <Outlet />
+            <PageTransition pathname={pathname}><Outlet /></PageTransition>
           </Box>
         </Box>
       </Box>
+
+      {!desktop && <MobileNav pathname={pathname} />}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} modules={MODULES} />
     </StaffBadgesProvider>
+  );
+}
+
+function currentTitle(pathname) {
+  return MODULES.find((item) => isActive(item, pathname))?.label || 'Beyond 2027';
+}
+
+/**
+ * Entrada de cada página: aparece y sube 8 px. Sin animación de salida, para que cambiar de
+ * módulo nunca espere a que termine una transición.
+ */
+function PageTransition({ pathname, children }) {
+  return (
+    <m.div key={pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: duration.enter, ease: ease.out }}>
+      {children}
+    </m.div>
   );
 }
 
@@ -149,22 +207,39 @@ function BrandMark({ size = 28 }) {
   );
 }
 
-function Sidebar({ collapsed, onNavigate, onToggle }) {
+function Sidebar({ collapsed, pathname, onNavigate, onToggle, onSearch }) {
   const badges = useStaffBadges();
 
   return (
     <Stack sx={{ height: '100%' }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', px: collapsed ? 2.5 : 2.5, height: 64, flexShrink: 0 }}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', px: 2.5, height: 64, flexShrink: 0 }}>
         <BrandMark />
-        {!collapsed && (
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontWeight: 600, fontSize: type.body, lineHeight: 1.2 }} noWrap>Beyond 2027</Typography>
-            <Typography variant="caption" sx={{ color: palette.textMuted, lineHeight: 1.2 }} noWrap component="div">
-              Rennueva · Operación
-            </Typography>
-          </Box>
-        )}
+        <Box sx={{ minWidth: 0, opacity: collapsed ? 0 : 1, transition: transition(['opacity'], motion.base) }} aria-hidden={collapsed}>
+          <Typography sx={{ fontWeight: 600, fontSize: type.body, lineHeight: 1.2 }} noWrap>Beyond 2027</Typography>
+          <Typography variant="caption" sx={{ color: palette.textMuted, lineHeight: 1.2 }} noWrap component="div">
+            Rennueva · Operación
+          </Typography>
+        </Box>
       </Stack>
+
+      <Box sx={{ px: 1.25, pb: 1 }}>
+        <Tooltip title={collapsed ? `Buscar (${shortcutLabel})` : ''} placement="right">
+          <ButtonBase onClick={onSearch} aria-label={`Buscar en el panel (${shortcutLabel})`} aria-keyshortcuts="Control+K Meta+K" sx={{
+            width: '100%', height: 36, px: 1.25, gap: 1, justifyContent: collapsed ? 'center' : 'flex-start',
+            borderRadius: `${radius.md}px`, border: `1px solid ${palette.border}`, backgroundColor: palette.surface,
+            color: palette.textMuted, transition: transition(), '&:hover': { borderColor: palette.borderStrong, color: palette.textSecondary },
+            '&.Mui-focusVisible': focusRing,
+          }}>
+            <SearchRoundedIcon sx={{ fontSize: 18 }} />
+            {!collapsed && (
+              <>
+                <Typography variant="body2" sx={{ flex: 1, textAlign: 'left', color: 'inherit', fontSize: type.small }} noWrap>Buscar…</Typography>
+                <Kbd>{shortcutLabel}</Kbd>
+              </>
+            )}
+          </ButtonBase>
+        </Tooltip>
+      </Box>
 
       <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 1.25, pb: 2 }}>
         {NAV.map((section, index) => (
@@ -178,6 +253,7 @@ function Sidebar({ collapsed, onNavigate, onToggle }) {
             )}>
             {section.items.map((item) => (
               <NavItem key={item.label} item={item} collapsed={collapsed} onNavigate={onNavigate}
+                active={!item.external && isActive(item, pathname)}
                 count={item.badge ? badges[item.badge.key] : 0} />
             ))}
           </List>
@@ -190,7 +266,7 @@ function Sidebar({ collapsed, onNavigate, onToggle }) {
         <UserMenu collapsed={collapsed} />
         {onToggle && (
           <Tooltip title={collapsed ? 'Expandir menú' : ''} placement="right">
-            <ListItemButton onClick={onToggle} aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
+            <ListItemButton onClick={onToggle} aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'} aria-expanded={!collapsed}
               sx={{ mt: 0.5, borderRadius: `${radius.md}px`, minHeight: 36, color: palette.textMuted,
                 justifyContent: collapsed ? 'center' : 'flex-start', px: 1.5 }}>
               {collapsed ? <KeyboardDoubleArrowRightRoundedIcon fontSize="small" /> : (
@@ -207,7 +283,25 @@ function Sidebar({ collapsed, onNavigate, onToggle }) {
   );
 }
 
-function NavItem({ item, collapsed, count, onNavigate }) {
+/**
+ * Contador del menú. Cuando sube (llegó algo nuevo) hace un "pop" breve: llama la atención
+ * una sola vez, sin parpadear de forma continua.
+ */
+function CountChip({ count, tone }) {
+  const { delta, version } = useValueChange(count);
+  const reduce = useReducedMotion();
+  if (!count) return null;
+  return (
+    <m.span key={version} aria-hidden initial={delta > 0 && !reduce ? { scale: 1.35 } : false} animate={{ scale: 1 }}
+      transition={spring.indicator}
+      style={{ display: 'grid', placeItems: 'center', marginLeft: 8, padding: '0 6px', minWidth: 22, height: 20, borderRadius: radius.sm,
+        fontSize: '0.6875rem', fontWeight: 700, color: tone.fg, backgroundColor: tone.bg, fontVariantNumeric: 'tabular-nums' }}>
+      {count > 99 ? '99+' : count}
+    </m.span>
+  );
+}
+
+function NavItem({ item, collapsed, count, active, onNavigate }) {
   const tone = item.badge ? status[item.badge.tone] : null;
   const linkProps = item.external
     ? { component: 'a', href: item.href, target: '_blank', rel: 'noopener' }
@@ -222,14 +316,17 @@ function NavItem({ item, collapsed, count, onNavigate }) {
         justifyContent: collapsed ? 'center' : 'flex-start', color: palette.textSecondary,
         transition: transition(), '&:hover': { backgroundColor: palette.surfaceAlt, color: palette.text },
         '&.Mui-focusVisible': { ...focusRing, outlineOffset: -2 },
-        '&.active': {
-          color: palette.text, backgroundColor: palette.surfaceSelected,
-          '& .MuiListItemIcon-root': { color: palette.mint },
-          '&::before': { content: '""', position: 'absolute', left: -10, top: 10, bottom: 10, width: 3,
-            borderRadius: 2, backgroundColor: palette.mint },
-        },
+        '&.active': { color: palette.text, '& .MuiListItemIcon-root': { color: palette.mint } },
       }}>
-        <ListItemIcon sx={{ minWidth: collapsed ? 0 : 36, color: 'inherit', '& svg': { fontSize: 20 } }}>
+        {active && (
+          // Fondo e indicador compartidos entre ítems (layoutId): al cambiar de módulo se deslizan
+          // del anterior al nuevo en lugar de aparecer y desaparecer.
+          <m.span layoutId="nav-active" transition={spring.indicator} aria-hidden
+            style={{ position: 'absolute', inset: 0, borderRadius: radius.md, backgroundColor: palette.surfaceSelected, zIndex: 0 }}>
+            <span style={{ position: 'absolute', left: -10, top: 10, bottom: 10, width: 3, borderRadius: 2, backgroundColor: palette.mint }} />
+          </m.span>
+        )}
+        <ListItemIcon sx={{ minWidth: collapsed ? 0 : 36, color: 'inherit', position: 'relative', '& svg': { fontSize: 20 } }}>
           {collapsed && count ? (
             <Badge badgeContent={count} max={99} sx={{ '& .MuiBadge-badge': { backgroundColor: tone.fg, color: palette.ink } }}>
               {item.icon}
@@ -238,14 +335,9 @@ function NavItem({ item, collapsed, count, onNavigate }) {
         </ListItemIcon>
         {!collapsed && (
           <>
-            <ListItemText primary={item.label} slotProps={{ primary: { noWrap: true, sx: { fontSize: type.body, fontWeight: 500 } } }} />
-            {count > 0 && (
-              <Box component="span" aria-hidden sx={{ ml: 1, px: 0.75, minWidth: 22, height: 20, borderRadius: `${radius.sm}px`,
-                display: 'grid', placeItems: 'center', fontSize: '0.6875rem', fontWeight: 700, color: tone.fg,
-                backgroundColor: tone.bg, ...tabular }}>
-                {count > 99 ? '99+' : count}
-              </Box>
-            )}
+            <ListItemText primary={item.label} sx={{ position: 'relative' }}
+              slotProps={{ primary: { noWrap: true, sx: { fontSize: type.body, fontWeight: 500 } } }} />
+            {tone && <Box sx={{ position: 'relative' }}><CountChip count={count} tone={tone} /></Box>}
             {item.external && <OpenInNewRoundedIcon aria-hidden sx={{ fontSize: 14, ml: 1, color: palette.textMuted }} />}
           </>
         )}
@@ -254,11 +346,44 @@ function NavItem({ item, collapsed, count, onNavigate }) {
   );
 }
 
+/** Móvil: los cinco módulos a un toque con el pulgar. El menú lateral queda para cuenta y Admin. */
+function MobileNav({ pathname }) {
+  const badges = useStaffBadges();
+  const navigate = useNavigate();
+  const current = MODULES.find((item) => isActive(item, pathname))?.to ?? false;
+  return (
+    <Paper component="nav" aria-label="Módulos" square sx={{
+      position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, borderWidth: '1px 0 0', pb: 'env(safe-area-inset-bottom)',
+      backgroundColor: 'rgba(15,18,19,.96)', backdropFilter: 'blur(8px)',
+    }}>
+      <BottomNavigation showLabels value={current} onChange={(_, to) => navigate(to)}
+        sx={{ height: BOTTOM_NAV, backgroundColor: 'transparent' }}>
+        {MODULES.map((item) => {
+          const count = item.badge ? badges[item.badge.key] : 0;
+          return (
+            <BottomNavigationAction key={item.to} value={item.to} label={item.short}
+              aria-label={`${item.label}${count ? `, ${count} ${item.badge.hint}` : ''}`}
+              icon={count ? (
+                <Badge badgeContent={count} max={99}
+                  sx={{ '& .MuiBadge-badge': { backgroundColor: status[item.badge.tone].fg, color: palette.ink } }}>
+                  {item.icon}
+                </Badge>
+              ) : item.icon}
+              sx={{ minWidth: 0, px: 0.5, color: palette.textMuted, '&.Mui-selected': { color: palette.mint },
+                '& .MuiBottomNavigationAction-label': { fontSize: '0.6875rem', mt: 0.25, '&.Mui-selected': { fontSize: '0.6875rem' } } }} />
+          );
+        })}
+      </BottomNavigation>
+    </Paper>
+  );
+}
+
 function UserMenu({ collapsed }) {
   const { user, logout } = useStaffAuth();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState(null);
   const name = user?.full_name || user?.username || '';
+  const initials = useMemo(() => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?', [name]);
 
   const exit = async () => {
     setAnchor(null);
@@ -272,9 +397,9 @@ function UserMenu({ collapsed }) {
         <ListItemButton onClick={(e) => setAnchor(e.currentTarget)} aria-haspopup="menu"
           aria-expanded={Boolean(anchor)} aria-label={`Cuenta de ${name}`}
           sx={{ borderRadius: `${radius.md}px`, px: 1, py: 0.75, gap: 1.25, justifyContent: collapsed ? 'center' : 'flex-start' }}>
-          <Avatar sx={{ width: 28, height: 28, bgcolor: palette.surfaceRaised, color: palette.text, fontSize: type.small,
+          <Avatar sx={{ width: 28, height: 28, bgcolor: palette.surfaceRaised, color: palette.text, fontSize: '0.6875rem',
             fontWeight: 600 }}>
-            {name.charAt(0).toUpperCase() || '?'}
+            {initials}
           </Avatar>
           {!collapsed && (
             <>
