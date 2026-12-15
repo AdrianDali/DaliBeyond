@@ -12,6 +12,8 @@ import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { staffApi } from '../../../api/staff';
+import AnimatedNumber from '../../../components/motion/AnimatedNumber';
+import GrowBar from '../../../components/motion/GrowBar';
 import { ErrorState } from '../../../components/ui';
 import { bandColors, focusRing, palette, radius, stationColors, status, tabular, transition, type } from '../../../theme/tokens';
 import { formatDate, formatNumber, formatPercent, formatTime } from '../../../utils/format';
@@ -22,6 +24,7 @@ import PageHeader from '../components/PageHeader';
 import SectionCard from '../components/SectionCard';
 import { PageSkeleton } from '../components/Skeletons';
 import StatusBadge from '../components/StatusBadge';
+import { eventStage } from '../eventStage';
 import { LEAD_SOURCE, LEAD_STATUS, MESSAGE_STATUS, connectionState } from '../labels';
 import { useStaffData } from '../useStaffData';
 
@@ -38,12 +41,15 @@ async function loadDashboard() {
 
 export default function DashboardPage() {
   const { data, error, loading, reload, updatedAt } = useStaffData(loadDashboard, [], { interval: 15000 });
+  // Monolito resaltado: se comparte entre la gráfica y el resumen por monolito.
+  const [focus, setFocus] = useState(null);
 
   if (loading && !data) return <PageSkeleton />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} minHeight="60vh" />;
 
   const { kpis, event, funnel } = data;
   const people = Object.fromEntries(funnel.map((step) => [step.key, step.value]));
+  const stage = eventStage(event, data.server_time);
 
   return (
     <>
@@ -52,10 +58,11 @@ export default function DashboardPage() {
         description={[event.name, formatDate(event.starts_at), event.venue].filter(Boolean).join(' · ')}
         meta={(
           <>
-            <StatusBadge tone={event.is_active ? 'success' : 'neutral'} label={event.is_active ? 'Evento activo' : 'Evento inactivo'} />
+            <StatusBadge tone={stage.tone} label={stage.label} pulse={stage.live} title={stage.note} />
+            {stage.note && <Typography variant="caption" sx={{ color: palette.textSecondary }}>{stage.note}</Typography>}
             {updatedAt && (
-              <Typography variant="caption" sx={{ color: palette.textMuted }}>
-                Datos de las {formatTime(new Date(updatedAt).toISOString())} · se actualiza cada 15 s
+              <Typography variant="caption" sx={{ color: palette.textMuted, width: { xs: '100%', sm: 'auto' } }}>
+                Datos de las {formatTime(new Date(updatedAt).toISOString())} · se actualizan cada 15 s
               </Typography>
             )}
           </>
@@ -65,41 +72,52 @@ export default function DashboardPage() {
       <Section title="Resumen operativo">
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, [WIDE]: { gridTemplateColumns: 'repeat(6, 1fr)' } }}>
           <MetricCard label="Invitados" value={kpis.invited} icon={<BadgeOutlinedIcon />} to="/staff/invitados"
-            context="Registrados al evento" />
+            context="Registrados al evento" info="Personas con registro en este evento, hayan confirmado o no." />
           <MetricCard label="Confirmaron" value={kpis.confirmed} icon={<MarkEmailReadOutlinedIcon />}
-            ratio={kpis.invited ? kpis.confirmed / kpis.invited : 0}
-            context={`${formatPercent(kpis.confirmed, kpis.invited)} de los invitados`} />
+            to="/staff/invitados?status=CONFIRMED" ratio={kpis.invited ? kpis.confirmed / kpis.invited : 0}
+            context={`${formatPercent(kpis.confirmed, kpis.invited)} de los invitados`}
+            info="Incluye a quienes ya llegaron. El enlace abre a los confirmados que aún no llegan." />
           <MetricCard label="Presentes" value={kpis.checked_in} icon={<HowToRegOutlinedIcon />}
-            ratio={kpis.invited ? kpis.checked_in / kpis.invited : 0}
-            context={`${formatPercent(kpis.checked_in, kpis.invited)} de asistencia`} />
+            to="/staff/invitados?status=CHECKED_IN&ordering=arrival" ratio={kpis.invited ? kpis.checked_in / kpis.invited : 0}
+            context={`${formatPercent(kpis.checked_in, kpis.invited)} de asistencia`}
+            info="Hicieron check-in en el monolito de bienvenida (M01)." />
           <MetricCard label="Cubos entregados" value={kpis.cubes_assigned} icon={<ViewInArOutlinedIcon />}
-            context="Credenciales NFC asignadas" />
+            to="/staff/invitados?cube=assigned" context="Credenciales NFC asignadas"
+            info="Cubos NFC con un invitado asignado y vigentes." />
           <MetricCard label="Diagnósticos completados" value={kpis.assessments_completed} icon={<FactCheckOutlinedIcon />}
-            context={`${formatNumber(people.completed)} personas · ${formatNumber(kpis.assessments_in_progress)} en curso`} />
+            to="/staff/invitados?assessment=completed"
+            context={`${formatNumber(people.completed)} personas · ${formatNumber(kpis.assessments_in_progress)} en curso`}
+            info="Cuenta diagnósticos, no personas: alguien que hizo Environmental y Corporate suma dos." />
           <MetricCard label="Leads" value={kpis.leads} icon={<HandshakeOutlinedIcon />} to="/staff/leads"
             tone={kpis.leads_new ? 'pending' : undefined}
-            context={kpis.leads_new ? `${formatNumber(kpis.leads_new)} sin contactar` : 'Todos atendidos'} />
+            context={kpis.leads_new ? `${formatNumber(kpis.leads_new)} sin contactar` : 'Todos atendidos'}
+            info="Solicitudes de información de los invitados." />
         </Box>
       </Section>
 
-      <Box sx={{ display: 'grid', gap: 1.5, mb: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', lg: '1fr 1fr 1fr' } }}>
+      {/* Lo que requiere atención va junto a la actividad: es lo primero que revisa el operador.
+          Las columnas toman su altura natural (alignItems: start): ningún bloque se estira de relleno. */}
+      <Box sx={{ display: 'grid', gap: 1.5, mb: 3, gridTemplateColumns: { xs: '1fr', lg: '8fr 4fr' } }}>
+        <SectionCard title="Actividad por monolito"
+          subtitle="Lecturas correctas por hora y en el día. Pasa el cursor por un monolito para resaltarlo en ambas vistas."
+          action={<HeaderLink to="/staff/equipos">Ver equipos</HeaderLink>}>
+          <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 240px' } }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Timeline rows={data.timeline} stations={data.stations} event={event} focus={focus} onFocus={setFocus} />
+            </Box>
+            <StationsSummary stations={data.stations} focus={focus} onFocus={setFocus} />
+          </Box>
+        </SectionCard>
         <EventStatus kpis={kpis} equipment={data.equipment} serverTime={data.server_time} />
+      </Box>
+
+      <Box sx={{ display: 'grid', gap: 1.5, mb: 3, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
         <SectionCard title="Participación" subtitle="Personas únicas en cada paso, sobre el total de invitados">
           <Funnel steps={funnel} />
         </SectionCard>
         <SectionCard title="Interés comercial" subtitle="Solicitudes de información"
-          action={<HeaderLink to="/staff/leads">Ver leads</HeaderLink>} sx={{ gridColumn: { md: 'span 2', lg: 'auto' } }}>
+          action={<HeaderLink to="/staff/leads">Ver leads</HeaderLink>}>
           <LeadsSummary leads={data.leads} total={kpis.leads} messages={data.messages} />
-        </SectionCard>
-      </Box>
-
-      <Box sx={{ display: 'grid', gap: 1.5, mb: 3, gridTemplateColumns: { xs: '1fr', lg: '8fr 4fr' } }}>
-        <SectionCard title="Actividad por hora" subtitle="Lecturas correctas de cubo o botón en cada monolito">
-          <Timeline rows={data.timeline} stations={data.stations} event={event} />
-        </SectionCard>
-        <SectionCard title="Lecturas por monolito" subtitle="Personas distintas y lecturas del día"
-          action={<HeaderLink to="/staff/equipos">Ver equipos</HeaderLink>}>
-          <StationsSummary stations={data.stations} />
         </SectionCard>
       </Box>
 
@@ -147,19 +165,19 @@ function EventStatus({ kpis, equipment, serverTime }) {
     const screensUp = screens.filter((s) => s.online).length;
     const unstable = deviceStates.filter((s) => s === 'UNSTABLE').length;
     rows.push({
-      label: 'Monolitos conectados', value: `${devicesUp} de ${devices.length}`, to: '/staff/equipos',
+      label: 'Monolitos conectados', value: `${devicesUp} de ${devices.length}`, to: '/staff/equipos#incidencias',
       tone: devices.length === 0 ? 'neutral' : devicesUp < devices.length ? 'danger' : unstable ? 'warning' : 'success',
       note: devices.length === 0 ? 'Sin ESP32 registrados' : devicesUp < devices.length ? `${devices.length - devicesUp} sin conexión`
         : unstable ? `${unstable} con conexión inestable` : 'Todos en línea',
     });
     rows.push({
-      label: 'Pantallas activas', value: `${screensUp} de ${screens.length}`, to: '/staff/equipos',
+      label: 'Pantallas activas', value: `${screensUp} de ${screens.length}`, to: '/staff/equipos#pantallas',
       tone: screens.length === 0 ? 'neutral' : screensUp < screens.length ? 'danger' : 'success',
       note: screens.length === 0 ? 'Sin pantallas registradas' : screensUp < screens.length ? `${screens.length - screensUp} sin conexión` : 'Todas en línea',
     });
   }
   rows.push({
-    label: 'Lecturas con incidencia', value: formatNumber(kpis.interaction_errors), to: '/staff/equipos',
+    label: 'Lecturas con incidencia', value: formatNumber(kpis.interaction_errors), to: '/staff/equipos#lecturas',
     tone: kpis.interaction_errors ? 'warning' : 'success',
     note: kpis.interaction_errors ? 'Cubos desconocidos, anulados o errores' : 'Sin incidencias',
   });
@@ -171,7 +189,7 @@ function EventStatus({ kpis, equipment, serverTime }) {
 
   const attention = rows.filter((r) => ['danger', 'warning', 'pending'].includes(r.tone)).length;
   return (
-    <SectionCard title="Estado del evento" flush
+    <SectionCard title="Estado del evento" flush sx={{ height: '100%' }}
       action={<StatusBadge tone={attention ? 'pending' : 'success'} label={attention ? `${attention} por atender` : 'Todo en orden'} />}>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, pb: 1 }}>
         {rows.map((row) => (
@@ -210,19 +228,16 @@ function Funnel({ steps }) {
           <Box key={step.key}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mb: 0.75 }}>
               <Typography variant="body2" sx={{ flex: 1 }}>{step.label}</Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600, ...tabular }}>{formatNumber(step.value)}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600, ...tabular }}><AnimatedNumber value={step.value} countUp={false} /></Typography>
               {index > 0 && (
                 <Typography variant="caption" sx={{ color: palette.textMuted, width: 44, textAlign: 'right', ...tabular }}>
                   {formatPercent(step.value, top)}
                 </Typography>
               )}
             </Stack>
-            <Box sx={{ height: 6, borderRadius: 3, backgroundColor: palette.track, overflow: 'hidden' }}
-              role="img" aria-label={`${step.label}: ${formatNumber(step.value)} personas${index > 0 ? `, ${formatPercent(step.value, top)} de los invitados` : ''}`}>
-              <Box sx={{ height: '100%', width: `${Math.max(share * 100, step.value ? 1.5 : 0)}%`,
-                backgroundColor: index === 0 ? palette.textMuted : palette.mint, opacity: index === 0 ? 0.6 : 1 - index * 0.12,
-                transition: transition(['width'], 250) }} />
-            </Box>
+            <GrowBar value={share} min={0.015} delay={index * 0.05} color={index === 0 ? palette.textMuted : palette.mint}
+              opacity={index === 0 ? 0.6 : 1 - index * 0.12} role="img"
+              aria-label={`${step.label}: ${formatNumber(step.value)} personas${index > 0 ? `, ${formatPercent(step.value, top)} de los invitados` : ''}`} />
           </Box>
         );
       })}
@@ -247,7 +262,7 @@ function buildHours(rows, event) {
   return [...hours].sort((a, b) => a - b).map((h) => `${String(h).padStart(2, '0')}:00`);
 }
 
-function Timeline({ rows, stations, event }) {
+function Timeline({ rows, stations, event, focus, onFocus }) {
   const [hidden, setHidden] = useState(() => new Set());
   const codes = stations.map((s) => s.code);
   const dataset = useMemo(() => {
@@ -275,10 +290,16 @@ function Timeline({ rows, stations, event }) {
         {stations.map((s) => {
           const on = !hidden.has(s.code);
           return (
-            <ButtonBase key={s.code} onClick={() => toggle(s.code)} aria-pressed={on} sx={{
-              gap: 1, px: 1.25, height: 28, borderRadius: `${radius.sm}px`, fontSize: type.caption,
-              border: `1px solid ${on ? palette.borderStrong : palette.border}`, color: on ? palette.text : palette.textMuted,
-              transition: transition(), '&:hover': { backgroundColor: palette.surfaceAlt }, '&.Mui-focusVisible': focusRing,
+            <ButtonBase key={s.code} onClick={() => toggle(s.code)} aria-pressed={on}
+              aria-label={`${s.code} ${s.name}: ${totals[s.code]} lecturas. ${on ? 'Ocultar' : 'Mostrar'} en la gráfica`}
+              onMouseEnter={() => on && onFocus(s.code)} onMouseLeave={() => onFocus(null)}
+              onFocus={() => on && onFocus(s.code)} onBlur={() => onFocus(null)} sx={{
+              gap: 1, px: 1.25, height: 32, borderRadius: `${radius.sm}px`, fontSize: type.caption,
+              border: `1px solid ${focus === s.code ? stationColors[s.code] : on ? palette.borderStrong : palette.border}`,
+              color: on ? palette.text : palette.textMuted, textDecoration: on ? 'none' : 'line-through',
+              opacity: focus && focus !== s.code ? 0.6 : 1,
+              transition: transition(['background-color', 'border-color', 'color', 'opacity']),
+              '&:hover': { backgroundColor: palette.surfaceAlt }, '&.Mui-focusVisible': focusRing,
             }}>
               <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: 0.5, backgroundColor: on ? stationColors[s.code] : palette.track }} />
               {s.code} · {s.name}
@@ -293,11 +314,14 @@ function Timeline({ rows, stations, event }) {
         xAxis={[{ scaleType: 'band', dataKey: 'hour', categoryGapRatio: 0.35, valueFormatter: (v) => `${v} h` }]}
         yAxis={[{ tickMinStep: 1, width: 36 }]}
         series={codes.filter((c) => !hidden.has(c)).map((code) => ({
-          dataKey: code, label: `${code} · ${stations.find((s) => s.code === code)?.name || ''}`, stack: 'total',
+          id: code, dataKey: code, highlightScope: { highlight: 'series', fade: 'global' }, label: `${code} · ${stations.find((s) => s.code === code)?.name || ''}`, stack: 'total',
           color: stationColors[code] || palette.textSecondary,
           valueFormatter: (v) => `${formatNumber(v ?? 0)} ${v === 1 ? 'lectura' : 'lecturas'}`,
         }))}
         hideLegend
+        // Resaltado compartido: pasar por una barra resalta su monolito también en el resumen de al lado.
+        highlightedItem={focus && !hidden.has(focus) ? { seriesId: focus } : null}
+        onHighlightChange={(item) => onFocus(item?.seriesId ?? null)}
         grid={{ horizontal: true }}
         margin={{ left: 4, right: 8, top: 8, bottom: 4 }}
         borderRadius={2}
@@ -305,33 +329,39 @@ function Timeline({ rows, stations, event }) {
           '& .MuiChartsAxis-line, & .MuiChartsAxis-tick': { stroke: `${palette.border} !important` },
           '& .MuiChartsAxis-tickLabel': { fill: `${palette.textMuted} !important`, fontSize: '11px !important' },
           '& .MuiChartsGrid-line': { stroke: palette.divider },
+          // El resaltado de la librería aclara demasiado el color; se mantiene el tono de la estación.
+          '& .MuiBarElement-root': { transition: 'opacity 180ms' },
+          '& .MuiBarElement-highlighted': { filter: 'brightness(0.86) saturate(0.9)' },
         }}
       />
     </>
   );
 }
 
-function StationsSummary({ stations }) {
+function StationsSummary({ stations, focus, onFocus }) {
   const max = Math.max(1, ...stations.map((s) => s.ok + s.repeated));
   if (!stations.length) return <EmptyState dense title="Sin monolitos configurados" />;
   return (
-    <Stack spacing={2}>
-      {stations.map((s) => {
+    <Stack spacing={0.5} sx={{ mx: -1 }}>
+      {stations.map((s, index) => {
         const reads = s.ok + s.repeated;
+        const dimmed = focus && focus !== s.code;
         return (
-          <Box key={s.code}>
+          <Box key={s.code} onMouseEnter={() => onFocus(s.code)} onMouseLeave={() => onFocus(null)}
+            sx={{ px: 1, py: 0.75, borderRadius: `${radius.md}px`, opacity: dimmed ? 0.45 : 1,
+              backgroundColor: focus === s.code ? palette.surfaceAlt : 'transparent',
+              transition: transition(['background-color', 'opacity']) }}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline' }}>
               <Typography variant="body2" sx={{ fontWeight: 600, color: stationColors[s.code], ...tabular }}>{s.code}</Typography>
               <Typography variant="body2" sx={{ flex: 1, color: palette.textSecondary }} noWrap>
                 {s.name}{!s.is_active && ' · inactiva'}
               </Typography>
               <Tooltip title={`${s.ok} correctas · ${s.repeated} repetidas`}>
-                <Typography variant="body2" sx={{ fontWeight: 600, ...tabular }}>{formatNumber(reads)}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, ...tabular }}><AnimatedNumber value={reads} countUp={false} /></Typography>
               </Tooltip>
             </Stack>
-            <Box sx={{ height: 4, borderRadius: 2, backgroundColor: palette.track, my: 0.75, overflow: 'hidden' }} aria-hidden>
-              <Box sx={{ height: '100%', width: `${(reads / max) * 100}%`, backgroundColor: stationColors[s.code] || palette.textSecondary }} />
-            </Box>
+            <GrowBar value={reads / max} height={4} delay={index * 0.05} color={stationColors[s.code] || palette.textSecondary}
+              sx={{ my: 0.75 }} aria-hidden />
             <Stack direction="row" spacing={1.5}>
               <Typography variant="caption" sx={{ color: palette.textMuted }}>{formatNumber(s.people)} {s.people === 1 ? 'persona' : 'personas'}</Typography>
               {s.errors > 0 && (
@@ -423,7 +453,7 @@ function QuestionnaireCard({ q }) {
       action={(
         <Box sx={{ textAlign: 'right' }}>
           <Typography sx={{ fontSize: type.metric, fontWeight: 600, lineHeight: 1, color: scoreColor(average), ...tabular }}>
-            {average ?? '—'}
+            {average === null ? '—' : <AnimatedNumber value={average} />}
             {average !== null && <Box component="span" sx={{ fontSize: type.small, color: palette.textMuted, fontWeight: 400 }}> /100</Box>}
           </Typography>
           <Typography variant="caption" sx={{ color: palette.textMuted }}>Promedio</Typography>
@@ -446,9 +476,7 @@ function QuestionnaireCard({ q }) {
                       {formatPercent(b.count, total)}
                     </Typography>
                   </Stack>
-                  <Box sx={{ height: 6, borderRadius: 3, backgroundColor: palette.track, mt: 0.5, overflow: 'hidden' }} aria-hidden>
-                    <Box sx={{ height: '100%', width: `${(b.count / total) * 100}%`, backgroundColor: bandColors[b.color] || palette.textSecondary }} />
-                  </Box>
+                  <GrowBar value={b.count / total} color={bandColors[b.color] || palette.textSecondary} sx={{ mt: 0.5 }} aria-hidden />
                 </Box>
               ))}
             </Stack>
@@ -462,9 +490,7 @@ function QuestionnaireCard({ q }) {
                     <Typography variant="caption" sx={{ width: 128, flexShrink: 0, color: palette.textSecondary }} noWrap title={d.name}>
                       {d.name}
                     </Typography>
-                    <Box sx={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: palette.track, overflow: 'hidden' }} aria-hidden>
-                      <Box sx={{ height: '100%', width: `${d.average ?? 0}%`, backgroundColor: scoreColor(d.average) }} />
-                    </Box>
+                    <GrowBar value={(d.average ?? 0) / 100} color={scoreColor(d.average)} sx={{ flex: 1 }} aria-hidden />
                     <Typography variant="caption" sx={{ width: 24, textAlign: 'right', fontWeight: 600, ...tabular }}>
                       {d.average === null ? '—' : Math.round(d.average)}
                     </Typography>
