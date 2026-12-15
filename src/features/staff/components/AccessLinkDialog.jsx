@@ -1,15 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment,
-  Stack, TextField, Tooltip, Typography,
+  Alert, Avatar, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment,
+  Stack, TextField, Tooltip, Typography, useMediaQuery,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
+import { AnimatePresence, motion as m } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
 
 import { staffApi } from '../../../api/staff';
-import { palette, radius } from '../../../theme/tokens';
+import { variants } from '../../../theme/motion';
+import { palette, radius, type } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 
 /**
@@ -18,9 +23,15 @@ import { formatDateTime } from '../../../utils/format';
  * siguen vigentes hasta su vencimiento.
  */
 export default function AccessLinkDialog({ participant, onClose }) {
+  const theme = useTheme();
+  // En el teléfono ocupa toda la pantalla: el QR se ve grande y se escanea desde otro dispositivo.
+  const phone = useMediaQuery(theme.breakpoints.down('sm'));
   return (
-    <Dialog open={Boolean(participant)} onClose={onClose} maxWidth="xs" fullWidth aria-labelledby="access-link-title">
-      <DialogTitle id="access-link-title" sx={{ pb: 1 }}>Acceso con código QR</DialogTitle>
+    <Dialog open={Boolean(participant)} onClose={onClose} maxWidth="xs" fullWidth fullScreen={phone} aria-labelledby="access-link-title">
+      <Stack direction="row" sx={{ alignItems: 'center', pr: 1.5 }}>
+        <DialogTitle id="access-link-title" sx={{ pb: 1, flex: 1 }}>Acceso con código QR</DialogTitle>
+        <IconButton onClick={onClose} aria-label="Cerrar"><CloseRoundedIcon /></IconButton>
+      </Stack>
       {/* `key`: cada invitado empieza su propio flujo. */}
       {participant && <AccessLinkContent key={participant.id} participant={participant} onClose={onClose} />}
     </Dialog>
@@ -40,9 +51,16 @@ function AccessLinkContent({ participant, onClose }) {
     }
   };
 
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef(null);
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(state.link.url);
+      setCopied(true);
+      window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
       toast.success('Enlace copiado');
     } catch {
       toast.error('No se pudo copiar; selecciónalo manualmente.');
@@ -55,22 +73,29 @@ function AccessLinkContent({ participant, onClose }) {
       <>
         <DialogContent>
           <Stack spacing={2} sx={{ alignItems: 'center' }}>
+            <Identity participant={participant} />
             <Typography variant="body2" sx={{ color: palette.textSecondary, textAlign: 'center' }}>
-              Pide a <Box component="b" sx={{ color: palette.text }}>{link.participant}</Box> que escanee el código con la
-              cámara de su teléfono.
+              Pide al invitado que escanee el código con la cámara de su teléfono.
             </Typography>
-            <Box sx={{ p: 2, backgroundColor: '#fff', borderRadius: `${radius.lg}px` }}
+            <Box component={m.div} variants={variants.pop} initial="hidden" animate="show"
+              sx={{ p: 2, backgroundColor: '#fff', borderRadius: `${radius.lg}px`, width: '100%', maxWidth: 296 }}
               role="img" aria-label={`Código QR del enlace personal de ${link.participant}`}>
-              <QRCodeSVG value={link.url} size={232} level="M" />
+              <QRCodeSVG value={link.url} size={264} level="M" style={{ width: '100%', height: 'auto', display: 'block' }} />
             </Box>
-            <TextField value={link.url} size="small" label="Enlace personal"
+            <TextField value={link.url} size="small" label="Enlace personal" fullWidth
               slotProps={{
                 htmlInput: { readOnly: true, onFocus: (e) => e.target.select() },
                 input: { endAdornment: (
                   <InputAdornment position="end">
-                    <Tooltip title="Copiar enlace">
-                      <IconButton edge="end" size="small" onClick={copy} aria-label="Copiar enlace">
-                        <ContentCopyRoundedIcon fontSize="small" />
+                    <Tooltip title={copied ? 'Copiado' : 'Copiar enlace'}>
+                      <IconButton edge="end" size="small" onClick={copy} aria-label={copied ? 'Enlace copiado' : 'Copiar enlace'}
+                        sx={{ color: copied ? palette.mint : undefined }}>
+                        <AnimatePresence mode="wait" initial={false}>
+                          <m.span key={copied ? 'ok' : 'copy'} variants={variants.pop} initial="hidden" animate="show" exit="exit"
+                            style={{ display: 'flex' }}>
+                            {copied ? <CheckRoundedIcon fontSize="small" /> : <ContentCopyRoundedIcon fontSize="small" />}
+                          </m.span>
+                        </AnimatePresence>
                       </IconButton>
                     </Tooltip>
                   </InputAdornment>
@@ -81,8 +106,8 @@ function AccessLinkContent({ participant, onClose }) {
             </Typography>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button variant="bone" onClick={onClose}>Listo</Button>
+        <DialogActions sx={{ px: 3, pb: 'calc(20px + env(safe-area-inset-bottom))' }}>
+          <Button variant="bone" onClick={onClose} fullWidth>Listo</Button>
         </DialogActions>
       </>
     );
@@ -93,6 +118,7 @@ function AccessLinkContent({ participant, onClose }) {
     <>
       <DialogContent>
         <Stack spacing={2}>
+          <Identity participant={participant} align="left" />
           <Typography variant="body2" sx={{ color: palette.textSecondary }}>
             Se generará un enlace personal nuevo para <Box component="b" sx={{ color: palette.text }}>{participant.full_name}</Box>
             {participant.company ? ` (${participant.company})` : ''}. Úsalo cuando el invitado no recibió su WhatsApp.
@@ -111,5 +137,23 @@ function AccessLinkContent({ participant, onClose }) {
         </Button>
       </DialogActions>
     </>
+  );
+}
+
+function Identity({ participant, align = 'center' }) {
+  const initials = participant.full_name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', alignSelf: align === 'center' ? 'center' : 'stretch',
+      p: 1.25, pr: 2, borderRadius: `${radius.md}px`, border: `1px solid ${palette.border}`, backgroundColor: palette.bgElevated }}>
+      <Avatar sx={{ width: 36, height: 36, bgcolor: palette.surfaceSelected, color: palette.mint, fontSize: type.small, fontWeight: 600 }}>
+        {initials}
+      </Avatar>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{participant.full_name}</Typography>
+        <Typography variant="caption" component="div" sx={{ color: palette.textMuted }} noWrap>
+          {[participant.company, participant.cube_code && `Cubo ${participant.cube_code}`].filter(Boolean).join(' · ') || 'Invitado'}
+        </Typography>
+      </Box>
+    </Stack>
   );
 }

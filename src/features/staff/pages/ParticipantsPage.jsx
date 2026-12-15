@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Box, Button, ButtonBase, IconButton, InputAdornment, Paper, Stack, Table, TableBody, TableCell, TableContainer,
+  Box, Button, ButtonBase, Chip, IconButton, InputAdornment, Paper, Stack, Table, TableBody, TableCell, TableContainer,
   TableHead, TablePagination, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -10,16 +10,20 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined';
 import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined';
+import { AnimatePresence, motion as m } from 'motion/react';
+import { useLocation } from 'react-router-dom';
 
 import { staffApi } from '../../../api/staff';
 import { ErrorState } from '../../../components/ui';
 import { useDebounced } from '../../../hooks/useDebounced';
+import { variants } from '../../../theme/motion';
 import { focusRing, fonts, palette, radius, tabular, transition, type } from '../../../theme/tokens';
 import { formatNumber, formatTime } from '../../../utils/format';
 import AccessLinkDialog from '../components/AccessLinkDialog';
 import AssessmentScore from '../components/AssessmentScore';
 import EmptyState from '../components/EmptyState';
 import FilterSelect from '../components/FilterSelect';
+import FilterSheet from '../components/FilterSheet';
 import PageHeader from '../components/PageHeader';
 import ParticipantDrawer from '../components/ParticipantDrawer';
 import { TableSkeleton } from '../components/Skeletons';
@@ -45,9 +49,20 @@ export default function ParticipantsPage() {
   const [filters, setFilters] = useUrlFilters(DEFAULTS);
   const [search, setSearch] = useState(filters.q);
   const query = useDebounced(search);
-  const [selected, setSelected] = useState(null);
+  const location = useLocation();
+  const [selected, setSelected] = useState(() => location.state?.openParticipant || null);
   const [qrFor, setQrFor] = useState(null);
   const searchRef = useRef(null);
+
+  // La paleta de comandos puede pedir abrir a un invitado aunque esta página ya esté abierta.
+  const [openedFrom, setOpenedFrom] = useState(location.key);
+  if (openedFrom !== location.key) {
+    setOpenedFrom(location.key);
+    if (location.state?.openParticipant) {
+      setSelected(location.state.openParticipant);
+      setSearch(new URLSearchParams(location.search).get('q') || '');
+    }
+  }
 
   // La búsqueda escrita pasa a la URL ya "debounceada" y regresa a la primera página.
   useEffect(() => {
@@ -83,9 +98,39 @@ export default function ParticipantsPage() {
     setSearch('');
     setFilters({ q: '', status: '', cube: '', assessment: '', lead: '', page: 1 });
   };
+  const chips = [
+    filters.q && { key: 'q', label: `“${filters.q}”`, clear: () => setSearch('') },
+    filters.status && { key: 'status', label: REGISTRATION_STATUS[filters.status]?.label, clear: () => set({ status: '' }) },
+    filters.cube && { key: 'cube', label: CUBE.find((o) => o.value === filters.cube)?.label, clear: () => set({ cube: '' }) },
+    filters.assessment && { key: 'assessment', label: `Diagnóstico: ${ASSESSMENT.find((o) => o.value === filters.assessment)?.label.toLowerCase()}`,
+      clear: () => set({ assessment: '' }) },
+    filters.lead && { key: 'lead', label: LEAD.find((o) => o.value === filters.lead)?.label, clear: () => set({ lead: '' }) },
+  ].filter(Boolean);
   const counts = data?.counts || {};
   const totalRegistered = Object.values(counts).reduce((a, b) => a + b, 0);
   const rows = data?.results || [];
+
+  const statusToggle = (vertical) => (
+    <Box sx={{ overflowX: 'auto', maxWidth: '100%' }}>
+      <ToggleButtonGroup exclusive size="small" value={filters.status} aria-label="Asistencia" fullWidth={vertical}
+        orientation={vertical ? 'vertical' : 'horizontal'} onChange={(_, value) => value !== null && set({ status: value })}
+        sx={vertical ? { '& .MuiToggleButton-root': { justifyContent: 'space-between', minHeight: 44 } } : undefined}>
+        <ToggleButton value="">Todos <Count n={totalRegistered} /></ToggleButton>
+        <ToggleButton value="CHECKED_IN">Presentes <Count n={counts.CHECKED_IN} /></ToggleButton>
+        <ToggleButton value="CONFIRMED">Confirmados <Count n={counts.CONFIRMED} /></ToggleButton>
+        <ToggleButton value="INVITED">Sin confirmar <Count n={counts.INVITED} /></ToggleButton>
+      </ToggleButtonGroup>
+    </Box>
+  );
+  const selects = (
+    <>
+      <FilterSelect label="Cubo" value={filters.cube} options={CUBE} onChange={(v) => set({ cube: v })} />
+      <FilterSelect label="Diagnóstico" value={filters.assessment} options={ASSESSMENT} onChange={(v) => set({ assessment: v })} />
+      <FilterSelect label="Interés" value={filters.lead} options={LEAD} onChange={(v) => set({ lead: v })} />
+      <FilterSelect label="Orden" value={filters.ordering} defaultValue="name" options={ORDERING}
+        onChange={(v) => set({ ordering: v })} />
+    </>
+  );
 
   return (
     <>
@@ -102,9 +147,9 @@ export default function ParticipantsPage() {
 
       <Paper sx={{ overflow: 'hidden' }}>
         <Stack spacing={1.5} sx={{ p: 1.5, borderBottom: `1px solid ${palette.divider}` }}>
-          <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} sx={{ alignItems: { lg: 'center' } }}>
-            <TextField inputRef={searchRef} placeholder="Buscar por nombre, empresa, correo o cubo" value={search} size="small"
-              onChange={(e) => setSearch(e.target.value)} sx={{ maxWidth: { lg: 420 } }}
+          <Stack direction={{ xs: 'row', md: 'column', lg: 'row' }} spacing={1.5} sx={{ alignItems: { xs: 'center', md: 'stretch', lg: 'center' } }}>
+            <TextField inputRef={searchRef} placeholder={compact ? "Nombre, empresa, correo, cubo" : "Buscar por nombre, empresa, correo o cubo"} value={search} size="small"
+              onChange={(e) => setSearch(e.target.value)} sx={{ maxWidth: { lg: 420 }, flex: { xs: 1, md: 'none' } }}
               slotProps={{
                 htmlInput: { 'aria-label': 'Buscar invitados' },
                 input: {
@@ -123,35 +168,43 @@ export default function ParticipantsPage() {
                   ),
                 },
               }} />
-            <Box sx={{ overflowX: 'auto', maxWidth: '100%' }}>
-              <ToggleButtonGroup exclusive size="small" value={filters.status} aria-label="Asistencia"
-                onChange={(_, value) => value !== null && set({ status: value })}>
-                <ToggleButton value="">Todos <Count n={totalRegistered} /></ToggleButton>
-                <ToggleButton value="CHECKED_IN">Presentes <Count n={counts.CHECKED_IN} /></ToggleButton>
-                <ToggleButton value="CONFIRMED">Confirmados <Count n={counts.CONFIRMED} /></ToggleButton>
-                <ToggleButton value="INVITED">Sin confirmar <Count n={counts.INVITED} /></ToggleButton>
-              </ToggleButtonGroup>
-            </Box>
+            {compact ? (
+              <FilterSheet count={activeFilters - (filters.q ? 1 : 0)} results={data?.count} onClear={clear}>
+                {statusToggle(true)}
+                {selects}
+              </FilterSheet>
+            ) : statusToggle(false)}
           </Stack>
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-            <FilterSelect label="Cubo" value={filters.cube} options={CUBE} onChange={(v) => set({ cube: v })} />
-            <FilterSelect label="Diagnóstico" value={filters.assessment} options={ASSESSMENT} onChange={(v) => set({ assessment: v })} />
-            <FilterSelect label="Interés" value={filters.lead} options={LEAD} onChange={(v) => set({ lead: v })} />
-            <FilterSelect label="Orden" value={filters.ordering} defaultValue="name" options={ORDERING}
-              onChange={(v) => set({ ordering: v })} />
-            {activeFilters > 0 && (
-              <Button size="small" onClick={clear} startIcon={<FilterAltOffOutlinedIcon fontSize="small" />}
-                sx={{ color: palette.textSecondary }}>
-                Limpiar filtros
-              </Button>
-            )}
-            <Box sx={{ flex: 1 }} />
-            {data && (
-              <Typography variant="caption" role="status" sx={{ color: palette.textMuted, ...tabular }}>
-                {formatNumber(data.count)} {data.count === 1 ? 'resultado' : 'resultados'}
-              </Typography>
-            )}
-          </Stack>
+          {!compact && (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+              {selects}
+              {activeFilters > 0 && (
+                <Button size="small" onClick={clear} startIcon={<FilterAltOffOutlinedIcon fontSize="small" />}
+                  sx={{ color: palette.textSecondary }}>
+                  Limpiar filtros
+                </Button>
+              )}
+              <Box sx={{ flex: 1 }} />
+              {data && (
+                <Typography variant="caption" role="status" sx={{ color: palette.textMuted, ...tabular }}>
+                  {formatNumber(data.count)} {data.count === 1 ? 'resultado' : 'resultados'}
+                </Typography>
+              )}
+            </Stack>
+          )}
+          {chips.length > 0 && (
+            <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }} aria-label="Filtros activos">
+              <AnimatePresence initial={false}>
+                {chips.map((chip) => (
+                  <m.div key={chip.key} layout variants={variants.pop} initial="hidden" animate="show" exit="exit">
+                    <Chip size="small" label={chip.label} onDelete={chip.clear}
+                      aria-label={`Filtro ${chip.label}. Pulsa Suprimir o la equis para quitarlo`}
+                      sx={{ backgroundColor: palette.surfaceSelected, border: '1px solid rgba(94,220,151,0.3)', color: palette.text }} />
+                  </m.div>
+                ))}
+              </AnimatePresence>
+            </Stack>
+          )}
         </Stack>
 
         {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <TableSkeleton rows={10} /> : (
@@ -167,8 +220,9 @@ export default function ParticipantsPage() {
                 ))}
               </Stack>
             ) : (
-              <TableContainer>
-                <Table size="small" aria-label="Invitados">
+              // Encabezado fijo: con la tabla desplazada siguen visibles las columnas y los filtros.
+              <TableContainer sx={{ maxHeight: 'max(420px, calc(100vh - 330px))' }}>
+                <Table size="small" stickyHeader aria-label="Invitados">
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ pl: 2.5 }}>Invitado</TableCell>
@@ -234,7 +288,10 @@ export default function ParticipantsPage() {
               onRowsPerPageChange={(e) => setFilters({ size: Number(e.target.value), page: 1 })}
               labelRowsPerPage="Por página" labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
               getItemAriaLabel={(type) => ({ first: 'Primera página', last: 'Última página', next: 'Página siguiente',
-                previous: 'Página anterior' }[type])} />
+                previous: 'Página anterior' }[type])}
+              // En móvil el selector de tamaño no cabe junto a la paginación; se queda en 25 por página.
+              sx={{ '& .MuiTablePagination-selectLabel, & .MuiTablePagination-input': { display: { xs: 'none', sm: 'flex' } },
+                '& .MuiTablePagination-toolbar': { px: { xs: 1, sm: 2 } }, '& .MuiTablePagination-actions': { ml: { xs: 1, sm: 2.5 } } }} />
           </Box>
         )}
       </Paper>

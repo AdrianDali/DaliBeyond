@@ -3,6 +3,7 @@ import {
   Box, Button, Divider, Drawer, IconButton, Skeleton, Stack, Tooltip, Typography,
 } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
 import MailOutlineRoundedIcon from '@mui/icons-material/MailOutlineRounded';
 import PhoneRoundedIcon from '@mui/icons-material/PhoneRounded';
@@ -10,7 +11,10 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { staffApi } from '../../../api/staff';
-import { bandColors, fonts, palette, radius, stationColors, tabular, type } from '../../../theme/tokens';
+import { motion as m } from 'motion/react';
+
+import { variants } from '../../../theme/motion';
+import { bandColors, fonts, palette, radius, stationColors, status, tabular, type } from '../../../theme/tokens';
 import { formatDateTime, formatTime } from '../../../utils/format';
 import { shortTitle } from '../../guest/pulse';
 import { ASSESSMENT_STATUS, INTERACTION_STATUS, LEAD_STATUS, REGISTRATION_STATUS } from '../labels';
@@ -62,6 +66,10 @@ function Detail({ participant: p, onClose, onAccessLink }) {
 
       <Box sx={{ flex: 1, overflowY: 'auto', p: 2.5 }}>
         <Stack spacing={3}>
+          <Block title="Participación">
+            <Journey participant={p} data={data} />
+          </Block>
+
           <Block title="Contacto">
             <Stack spacing={0.5}>
               {p.email && <ContactLine icon={<MailOutlineRoundedIcon />} href={`mailto:${p.email}`}>{p.email}</ContactLine>}
@@ -212,4 +220,71 @@ function HeaderLink({ to, children }) {
 
 function Muted({ children }) {
   return <Typography variant="body2" sx={{ color: palette.textMuted }}>{children}</Typography>;
+}
+
+/**
+ * Recorrido del invitado en el evento. Cada paso sale de un dato real: el registro, la llegada,
+ * el cubo, los diagnósticos, las lecturas correctas en M03/M04 y los leads. Los pasos que dependen
+ * del historial esperan a que cargue en lugar de marcarse como no hechos.
+ */
+function Journey({ participant: p, data }) {
+  const reads = (code) => data?.interactions.filter((i) => i.station === code && i.status === 'OK') || [];
+  const first = (list) => list.length ? list[list.length - 1].created_at : null;
+  const completed = p.assessments.filter((a) => a.status === 'COMPLETED');
+  const challenge = reads('M03');
+  const wall = reads('M04');
+  const steps = [
+    { key: 'invited', label: 'Invitación', done: true },
+    { key: 'confirmed', label: 'Confirmó', done: ['CONFIRMED', 'CHECKED_IN'].includes(p.registration_status) },
+    { key: 'arrived', label: 'Llegó', done: Boolean(p.checked_in_at), detail: p.checked_in_at && formatTime(p.checked_in_at) },
+    { key: 'cube', label: 'Cubo NFC', done: Boolean(p.cube_code), detail: p.cube_code },
+    { key: 'pulse', label: 'B27 Pulse', done: completed.length > 0, partial: p.assessments.length > 0 && !completed.length,
+      detail: p.assessments.length ? `${completed.length} de 2` : null },
+    { key: 'challenge', label: 'Challenge (M03)', done: challenge.length > 0, loading: !data, detail: first(challenge) && formatTime(first(challenge)) },
+    { key: 'wall', label: 'Muro (M04)', done: wall.length > 0, loading: !data, detail: first(wall) && formatTime(first(wall)) },
+    { key: 'lead', label: 'Pidió información', done: (data?.leads.length || p.leads) > 0, loading: !data && !p.leads },
+  ];
+  const total = steps.filter((st) => st.done).length;
+
+  return (
+    <>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.25 }}>
+        <Box sx={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: palette.track, overflow: 'hidden' }} aria-hidden>
+          <m.div initial={{ scaleX: 0 }} animate={{ scaleX: total / steps.length }} transition={{ duration: 0.5, ease: [0, 0, 0, 1] }}
+            style={{ height: '100%', backgroundColor: palette.mint, transformOrigin: 'left' }} />
+        </Box>
+        <Typography variant="caption" sx={{ color: palette.textSecondary, ...tabular }}>{total} de {steps.length} pasos</Typography>
+      </Stack>
+      <Box component={m.ol} variants={variants.stagger} initial="hidden" animate="show"
+        sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0.75 }}>
+        {steps.map((step) => {
+          const tone = step.done ? status.success : step.partial ? status.progress : null;
+          const state = step.loading ? 'cargando' : step.done ? 'hecho' : step.partial ? 'en curso' : 'pendiente';
+          return (
+            <Stack component={m.li} variants={variants.listItem} key={step.key} direction="row" spacing={1}
+              aria-label={`${step.label}: ${state}${step.detail ? `, ${step.detail}` : ''}`}
+              sx={{ alignItems: 'center', p: 1, borderRadius: `${radius.md}px`, minWidth: 0,
+                border: `1px solid ${tone ? tone.border : palette.border}`, backgroundColor: tone ? tone.bg : 'transparent' }}>
+              <Box aria-hidden sx={{ width: 18, height: 18, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center',
+                backgroundColor: step.done ? palette.mint : 'transparent', color: palette.ink,
+                border: step.done ? 'none' : `1.5px ${step.loading ? 'dotted' : 'solid'} ${tone ? tone.fg : palette.borderStrong}` }}>
+                {step.done && <CheckRoundedIcon sx={{ fontSize: 13 }} />}
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="caption" component="div" noWrap
+                  sx={{ fontWeight: 500, color: step.done || step.partial ? palette.text : palette.textMuted, lineHeight: 1.3 }}>
+                  {step.label}
+                </Typography>
+                {step.detail && (
+                  <Typography variant="caption" component="div" noWrap sx={{ color: palette.textMuted, lineHeight: 1.2, fontSize: '0.6875rem', ...tabular }}>
+                    {step.detail}
+                  </Typography>
+                )}
+              </Box>
+            </Stack>
+          );
+        })}
+      </Box>
+    </>
+  );
 }
