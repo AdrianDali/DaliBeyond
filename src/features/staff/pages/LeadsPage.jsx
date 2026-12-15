@@ -15,12 +15,16 @@ import TableRowsOutlinedIcon from '@mui/icons-material/TableRowsOutlined';
 import ViewKanbanOutlinedIcon from '@mui/icons-material/ViewKanbanOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
+import DragIndicatorRoundedIcon from '@mui/icons-material/DragIndicatorRounded';
+import { LayoutGroup, motion as m } from 'motion/react';
 import toast from 'react-hot-toast';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { staffApi } from '../../../api/staff';
+import AnimatedNumber from '../../../components/motion/AnimatedNumber';
 import { ErrorState } from '../../../components/ui';
 import { useDebounced } from '../../../hooks/useDebounced';
+import { flash, spring } from '../../../theme/motion';
 import { bandColors, focusRing, palette, radius, status as tones, tabular, transition, type } from '../../../theme/tokens';
 import { formatDateTime, formatNumber, timeAgo } from '../../../utils/format';
 import { shortTitle } from '../../guest/pulse';
@@ -228,7 +232,7 @@ function StatusTile({ label, hint, value, tone, active, disabled, onClick }) {
       </Stack>
       <Typography sx={{ fontSize: type.metric, fontWeight: 600, lineHeight: 1.2, mt: 0.5, ...tabular,
         color: tone === 'pending' && value ? t.fg : palette.text }}>
-        {formatNumber(value)}
+        <AnimatedNumber value={value} />
       </Typography>
       <Typography variant="caption" sx={{ color: palette.textMuted }}>{hint}</Typography>
     </ButtonBase>
@@ -285,7 +289,7 @@ function LeadSummary({ lead, onOpen, onStatus, dense = false }) {
           {lead.interest}
         </Typography>
       </ButtonBase>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
         <StatusMenu lead={lead} onChange={onStatus} />
         <Box sx={{ flex: 1 }} />
         <Typography variant="caption" sx={{ color: palette.textMuted, whiteSpace: 'nowrap' }}>{timeAgo(lead.created_at)}</Typography>
@@ -299,43 +303,94 @@ function LeadSummary({ lead, onOpen, onStatus, dense = false }) {
   );
 }
 
-/** Vista Kanban: una columna por estado; las tarjetas se mueven con el menú de estado. */
+/**
+ * Vista Kanban: una columna por estado. Las tarjetas se arrastran entre columnas (ratón) o se
+ * mueven con el menú de estado (teclado, lector de pantalla y táctil). Al cambiar de columna la
+ * tarjeta viaja a su nuevo lugar (layoutId) y se resalta un momento al llegar.
+ */
 function Board({ rows, total, onOpen, onStatus }) {
+  const [dragging, setDragging] = useState(null);
+  const [over, setOver] = useState(null);
+  const draggedLead = rows.find((r) => r.id === dragging);
+
+  const drop = (key) => (event) => {
+    event.preventDefault();
+    const lead = rows.find((r) => String(r.id) === event.dataTransfer.getData('text/plain'));
+    setOver(null);
+    setDragging(null);
+    if (lead && lead.status !== key) onStatus(lead, key);
+  };
+
   return (
     <>
-      <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(4, minmax(240px, 1fr))', overflowX: 'auto', pb: 1 }}>
-        {Object.entries(LEAD_STATUS).map(([key, meta]) => {
-          const items = rows.filter((r) => r.status === key);
-          return (
-            <Box key={key} component="section" aria-label={`${meta.label}: ${items.length}`} sx={{
-              backgroundColor: palette.bgElevated, border: `1px solid ${palette.border}`, borderRadius: `${radius.lg}px`,
-              p: 1, minHeight: 320,
-            }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', px: 1, py: 1 }}>
-                <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: meta.color }} />
-                <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>{meta.label}</Typography>
-                <Typography variant="caption" sx={{ color: palette.textMuted, ...tabular }}>{items.length}</Typography>
-              </Stack>
-              <Stack spacing={1}>
-                {items.map((lead) => (
-                  <Paper key={lead.id} sx={{ transition: transition(), '&:hover': { borderColor: palette.borderStrong } }}>
-                    <LeadSummary dense lead={lead} onOpen={() => onOpen(lead)} onStatus={onStatus} />
-                  </Paper>
-                ))}
-                {items.length === 0 && (
-                  <Typography variant="caption" sx={{ color: palette.textMuted, textAlign: 'center', py: 3 }}>Sin leads</Typography>
-                )}
-              </Stack>
-            </Box>
-          );
-        })}
-      </Box>
+      <Typography variant="caption" component="p" sx={{ color: palette.textMuted, mb: 1 }}>
+        Arrastra una tarjeta a otra columna o usa su menú de estado.
+      </Typography>
+      <LayoutGroup>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(4, minmax(240px, 1fr))', overflowX: 'auto', pb: 1 }}>
+          {Object.entries(LEAD_STATUS).map(([key, meta]) => {
+            const items = rows.filter((r) => r.status === key);
+            const target = Boolean(draggedLead) && draggedLead.status !== key;
+            const isOver = over === key && target;
+            return (
+              <Box key={key} component="section" aria-label={`${meta.label}: ${items.length}`}
+                onDragOver={(e) => { if (target) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== key) setOver(key); } }}
+                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(null); }}
+                onDrop={drop(key)}
+                sx={{
+                  backgroundColor: palette.bgElevated,
+                  border: `1px ${target ? 'dashed' : 'solid'} ${isOver ? meta.color : target ? palette.borderStrong : palette.border}`,
+                  borderRadius: `${radius.lg}px`, p: 1, minHeight: 320,
+                  transition: transition(['background-color', 'border-color']),
+                  ...(isOver && { backgroundColor: tones[meta.tone].bg }),
+                }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', px: 1, py: 1 }}>
+                  <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: meta.color }} />
+                  <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>{meta.label}</Typography>
+                  <Typography variant="caption" sx={{ color: palette.textMuted, ...tabular }}><AnimatedNumber value={items.length} countUp={false} /></Typography>
+                </Stack>
+                <Stack spacing={1}>
+                  {items.map((lead) => (
+                    <BoardCard key={lead.id} lead={lead} dragging={dragging === lead.id} onOpen={onOpen} onStatus={onStatus}
+                      onDragStart={() => setDragging(lead.id)} onDragEnd={() => { setDragging(null); setOver(null); }} />
+                  ))}
+                  {items.length === 0 && (
+                    <Typography variant="caption" sx={{ color: palette.textMuted, textAlign: 'center', py: 3 }}>
+                      {isOver ? `Soltar para marcar como ${meta.label.toLowerCase()}` : 'Sin leads'}
+                    </Typography>
+                  )}
+                </Stack>
+              </Box>
+            );
+          })}
+        </Box>
+      </LayoutGroup>
       {total > BOARD_LIMIT && (
         <Typography variant="caption" component="p" sx={{ color: palette.textMuted, mt: 1 }}>
           Se muestran los {BOARD_LIMIT} más recientes de {formatNumber(total)}. Usa la búsqueda o la vista de tabla para ver el resto.
         </Typography>
       )}
     </>
+  );
+}
+
+function BoardCard({ lead, dragging, onOpen, onStatus, onDragStart, onDragEnd }) {
+  // Cada cambio de estado vuelve a montar el resalte (key) para confirmar dónde quedó la tarjeta.
+  const [seen, setSeen] = useState({ status: lead.status, moves: 0 });
+  if (seen.status !== lead.status) setSeen({ status: lead.status, moves: seen.moves + 1 });
+  return (
+    <Paper component={m.div} layoutId={`lead-${lead.id}`} layout transition={spring.layout}
+      draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(lead.id)); e.dataTransfer.effectAllowed = 'move'; onDragStart(); }}
+      onDragEnd={onDragEnd}
+      sx={{ position: 'relative', cursor: 'grab', opacity: dragging ? 0.45 : 1,
+        transition: transition(['border-color', 'opacity']), '&:hover': { borderColor: palette.borderStrong },
+        '&:hover .drag-handle': { opacity: 1 }, '&:active': { cursor: 'grabbing' } }}>
+      {seen.moves > 0 && <Box key={seen.moves} aria-hidden sx={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none',
+        ...flash(tones.success.bg) }} />}
+      <DragIndicatorRoundedIcon className="drag-handle" aria-hidden
+        sx={{ position: 'absolute', top: 10, right: 8, fontSize: 16, color: palette.textMuted, opacity: 0, transition: transition(['opacity']) }} />
+      <LeadSummary dense lead={lead} onOpen={() => onOpen(lead)} onStatus={onStatus} />
+    </Paper>
   );
 }
 
