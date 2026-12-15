@@ -1,42 +1,159 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { AnimatePresence, motion as m, useReducedMotion } from 'motion/react';
 
 import AnimatedNumber from '../../../components/motion/AnimatedNumber';
 import { palette } from '../../../theme/tokens';
+import { CUBE_DEFAULTS, sceneMaterial } from '../challenge3d/config';
+import { hasWebGL, initialQuality } from '../challenge3d/quality';
+import { activeStep, deriveChallengeState } from '../challenge3d/stateMachine';
 
 const MEDIA_URL = import.meta.env.VITE_MEDIA_URL || '/media/';
 const EASE = [0.2, 0, 0, 1];
 
+// El lienzo 3D (Three.js) se descarga solo en esta pantalla; mientras carga se ve el ambiente.
+const ChallengeCanvas = lazy(() => import('../challenge3d/ChallengeCanvas'));
+// Laboratorio visual: solo existe en desarrollo. En el build de producción esta rama se elimina.
+const LabPanel = import.meta.env.DEV ? lazy(() => import('../challenge3d/LabPanel')) : null;
+const LAB = Boolean(LabPanel) && new URLSearchParams(window.location.search).has('lab');
+
 /**
- * Pantalla del Beyond Challenge (M03), pensada como instalación y no como dashboard.
- * El servidor decide qué escena corre y cuándo termina; aquí solo se pinta su estado real:
- * espera → escena (cuando alguien presiona el botón) → cierre → espera.
- * `clockOffset` corrige la diferencia entre el reloj de la TV y el del servidor.
+ * Pantalla del Beyond Challenge (M03), pensada como instalación y no como página.
  *
- * Todo es CSS/SVG con transform y opacity: corre todo el día en una TV sin GPU dedicada.
- * Con "reducir movimiento", el ambiente queda quieto y las transiciones son fundidos.
+ * El servidor decide qué escena corre y cuándo termina; aquí solo se representa su estado real
+ * (ver challenge3d/stateMachine.js). El cubo B27 es un objeto 3D en tiempo real (Three.js) que vive
+ * en un lienzo persistente detrás del contenido: espera → arranque → escena → cierre → espera sin
+ * desmontarse. Los textos siguen siendo HTML (accesibles y nítidos a cualquier resolución).
+ *
+ * Sin WebGL (o si el contexto se pierde y no vuelve) se usa la ilustración SVG anterior.
+ * `clockOffset` corrige la diferencia entre el reloj de la TV y el del servidor.
  */
-export default function SceneView({ state, clockOffset }) {
+export default function SceneView({ state, clockOffset, offline = false }) {
   const { current } = state;
   const reduce = useReducedMotion();
-  const phase = current ? `scene-${current.started_at}` : 'idle';
+  const now = useServerNow(clockOffset);
+  const [mountedAt] = useState(() => Date.now() + clockOffset);
+
+  // Fin de la última escena vista: permite mostrar el cierre aunque el servidor ya la haya retirado.
+  const [lastEndsAt, setLastEndsAt] = useState(null);
+  const endsAt = current ? Date.parse(current.ends_at) : null;
+  if (endsAt && endsAt !== lastEndsAt) setLastEndsAt(endsAt);
+
+  const [webgl, setWebgl] = useState(() => hasWebGL());
+  const [quality, setQuality] = useState(() => initialQuality());
+  const lab = useLab();
+
+  const real = deriveChallengeState({ current, lastEndsAt, now, mountedAt });
+  const [forcedKey, forcedProgress] = (lab.forced || '').split('@');
+  const visualKey = forcedKey || (offline ? 'RECONNECTING' : real.key);
+  const progress = forcedProgress ? Number(forcedProgress) : real.progress;
+
+  // Qué contenido HTML corresponde. Una escena forzada en el laboratorio no inventa textos.
+  const playing = current && (real.key === 'CHALLENGE_START' || real.key === 'SCENE_ACTIVE');
+  const phase = forcedKey === 'CHALLENGE_COMPLETE' || (!forcedKey && real.key === 'CHALLENGE_COMPLETE')
+    ? 'outro'
+    : playing && !forcedKey ? `scene-${current.started_at}` : 'idle';
+
+  const material = sceneMaterial(current?.scene);
+  const { rootRef, anchorRef, anchorRect } = useAnchor(phase);
+  const input = useMemo(() => ({ key: visualKey, progress, sceneMaterial: material, anchor: anchorRect }),
+    [visualKey, progress, material, anchorRect]);
+  const directorRef = useRef(null);
+  const onLost = useCallback(() => setWebgl(false), []);
 
   return (
-    <Box sx={{ position: 'relative', height: '100%', overflow: 'hidden', backgroundColor: palette.bg }}>
+    <Box ref={rootRef} sx={{ position: 'relative', height: '100%', overflow: 'hidden', backgroundColor: palette.bg }}>
+      {/* Capa 1: fondo de cada fase (ambiente, video de la escena, cierre). */}
       <AnimatePresence initial={false}>
-        <m.div key={phase} style={{ position: 'absolute', inset: 0 }}
-          // Entrada de la escena: se abre desde el centro como una onda (clip-path). Salida: fundido.
-          initial={current && !reduce ? { clipPath: 'circle(0% at 50% 55%)', opacity: 1 } : { opacity: 0 }}
-          animate={{ clipPath: 'circle(150% at 50% 55%)', opacity: 1, transition: { duration: current ? 1.1 : 0.8, ease: EASE } }}
+        <m.div key={phase.startsWith('scene') ? phase : `bg-${phase}`} style={{ position: 'absolute', inset: 0 }}
+          initial={phase.startsWith('scene') && !reduce ? { clipPath: 'circle(0% at 72% 50%)' } : { opacity: 0 }}
+          animate={{ clipPath: 'circle(150% at 72% 50%)', opacity: 1, transition: { duration: phase.startsWith('scene') ? 1.1 : 0.8, ease: EASE } }}
           exit={{ opacity: 0, transition: { duration: 0.6, ease: EASE } }}>
-          {current
-            ? <Playing current={current} clockOffset={clockOffset} />
-            : <Idle played={state.played} />}
+          {phase === 'idle' && <Ambient withParticles={!webgl} />}
+          {phase.startsWith('scene') && <SceneBackdrop config={current.scene.config || {}} fallback={!webgl} />}
+          {phase === 'outro' && <Box sx={{ position: 'absolute', inset: 0, background: `radial-gradient(50vw 50vh at 50% 40%, ${palette.mintSoft}, transparent 70%)` }} />}
         </m.div>
       </AnimatePresence>
+
+      {/* Capa 2: el cubo 3D, persistente entre fases. */}
+      {webgl && (
+        <Suspense fallback={null}>
+          <ChallengeCanvas input={input} config={lab.config} materialOverride={lab.material} quality={quality}
+            onQuality={setQuality} onLost={onLost} directorRef={directorRef} />
+        </Suspense>
+      )}
+
+      {/* Capa 3: contenido. No intercepta el puntero para que el cubo pueda girarse con la mano. */}
+      <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+        <AnimatePresence mode="wait" initial={false}>
+          <m.div key={phase} style={{ position: 'absolute', inset: 0 }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.6, ease: EASE } }}
+            exit={{ opacity: 0, transition: { duration: 0.4, ease: EASE } }}>
+            {phase === 'idle' && <Idle played={state.played} stateKey={visualKey} fallback={!webgl} anchorRef={anchorRef} />}
+            {phase.startsWith('scene') && (
+              <Playing current={current} now={now} stateKey={real.key} fallback={!webgl} />
+            )}
+            {phase === 'outro' && <Outro player={current?.player} fallback={!webgl} />}
+          </m.div>
+        </AnimatePresence>
+      </Box>
+
+      {LAB && webgl && (
+        <Suspense fallback={null}>
+          <LabPanel config={lab.config} onConfig={lab.setConfig} forced={lab.forced} onForce={lab.setForced}
+            material={lab.material} onMaterial={lab.setMaterial} quality={quality} onQuality={setQuality}
+            onShock={() => directorRef.current?.triggerShock()} />
+        </Suspense>
+      )}
     </Box>
   );
+}
+
+/** Hora del servidor, actualizada 4 veces por segundo (suficiente para contador y estados). */
+function useServerNow(clockOffset) {
+  const [now, setNow] = useState(() => Date.now() + clockOffset);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now() + clockOffset), 250);
+    return () => window.clearInterval(id);
+  }, [clockOffset]);
+  return now;
+}
+
+/**
+ * Mide el hueco que el HTML deja al cubo en la espera (fracciones de la pantalla), para que el
+ * objeto 3D nunca se encime con los textos en ninguna orientación o resolución.
+ */
+function useAnchor(phase) {
+  const rootRef = useRef(null);
+  const ref = useRef(null);
+  const [rect, setRect] = useState(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    const el = ref.current;
+    if (!root || !el || phase !== 'idle') return undefined;
+    const measure = () => {
+      const r = root.getBoundingClientRect();
+      const a = el.getBoundingClientRect();
+      if (!r.width || !r.height || !a.width || !a.height) return;
+      setRect({ cx: (a.left + a.width / 2 - r.left) / r.width, cy: (a.top + a.height / 2 - r.top) / r.height,
+        w: a.width / r.width, h: a.height / r.height });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [phase]);
+  return { rootRef, anchorRef: ref, anchorRect: phase === 'idle' ? rect : null };
+}
+
+/** Estado del laboratorio de desarrollo; fuera de él, valores neutros. */
+function useLab() {
+  const [config, setConfig] = useState(CUBE_DEFAULTS);
+  const [forced, setForced] = useState(null);
+  const [material, setMaterial] = useState(null);
+  return LAB
+    ? { config, setConfig, forced, setForced, material, setMaterial }
+    : { config: CUBE_DEFAULTS, forced: null, material: null };
 }
 
 // ─── Espera ─────────────────────────────────────────────────────────────────────────────────
@@ -47,53 +164,59 @@ const STEPS = [
   { n: '03', title: 'Vive la experiencia', detail: 'aquí, en esta pantalla', icon: <SparkGlyph /> },
 ];
 
-function Idle({ played }) {
+function Idle({ played, stateKey, fallback, anchorRef }) {
+  const active = activeStep(stateKey);
+  const recognized = active === 1; // solo alcanzable desde el laboratorio hasta que exista el evento
   return (
-    <Box sx={{ position: 'absolute', inset: 0 }}>
-      <Ambient />
-      <Box sx={{
-        position: 'relative', height: '100%', display: 'grid', alignItems: 'center',
-        gridTemplateColumns: '1.15fr 0.85fr', gap: '4vw', p: '7vh 6vw',
-        '@media (orientation: portrait)': { gridTemplateColumns: '1fr', gridTemplateRows: 'auto 1fr auto', textAlign: 'center' },
-      }}>
-        <Box sx={{ zIndex: 1 }}>
-          <Typography sx={{ fontSize: 'max(14px, 1.05vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint,
-            '@media (orientation: portrait)': { fontSize: '2.2vw' } }}>
-            Beyond 2027 · Rennueva
-          </Typography>
-          <Typography component="h1" sx={{
-            fontSize: '8.4vw', fontWeight: 800, lineHeight: 0.88, letterSpacing: '-0.045em', mt: '3vh',
-            background: `linear-gradient(180deg, ${palette.text} 30%, rgba(242,243,241,0.55))`, WebkitBackgroundClip: 'text',
-            backgroundClip: 'text', color: 'transparent',
-            '@media (orientation: portrait)': { fontSize: '15vw' },
-          }}>
-            Beyond<br />Challenge
-          </Typography>
-          <Typography sx={{ fontSize: 'max(18px, 1.7vw)', color: palette.textSecondary, mt: '3.5vh', maxWidth: '40vw', lineHeight: 1.35,
-            '@media (orientation: portrait)': { fontSize: '3.4vw', maxWidth: 'none' } }}>
-            Descubre la segunda vida de los materiales en 30 segundos.
-          </Typography>
+    <Box sx={{
+      position: 'relative', height: '100%', display: 'grid', alignItems: 'center',
+      gridTemplateColumns: '1.05fr 0.95fr', gap: '4vw', p: '7vh 6vw',
+      '@media (orientation: portrait)': { gridTemplateColumns: '1fr', gridTemplateRows: 'auto 1fr auto', textAlign: 'center', p: '6vh 6vw' },
+    }}>
+      <Box sx={{ zIndex: 1 }}>
+        <Typography sx={{ fontSize: 'max(14px, 1.05vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint,
+          '@media (orientation: portrait)': { fontSize: '2.2vw' } }}>
+          Beyond 2027 · Rennueva
+        </Typography>
+        <Typography component="h1" sx={{
+          fontSize: '7.6vw', fontWeight: 800, lineHeight: 0.9, letterSpacing: '-0.045em', mt: '3vh',
+          background: `linear-gradient(180deg, ${palette.text} 30%, rgba(242,243,241,0.55))`, WebkitBackgroundClip: 'text',
+          backgroundClip: 'text', color: 'transparent', pb: '0.06em',
+          '@media (orientation: portrait)': { fontSize: '14vw' },
+        }}>
+          Beyond<br />Challenge
+        </Typography>
+        <Typography sx={{ fontSize: 'max(18px, 1.6vw)', color: palette.textSecondary, mt: '3vh', maxWidth: '36vw', lineHeight: 1.4,
+          '@media (orientation: portrait)': { fontSize: '3.4vw', maxWidth: 'none' } }}>
+          {recognized ? 'Tu cubo está conectado. Presiona el botón del monolito para comenzar.' : 'Descubre la segunda vida de los materiales en 30 segundos.'}
+        </Typography>
 
-          <Stack component="ol" spacing="2.4vh" sx={{ listStyle: 'none', p: 0, m: 0, mt: '6vh',
-            '@media (orientation: portrait)': { display: 'none' } }}>
-            {STEPS.map((step, i) => <Step key={step.n} step={step} index={i} />)}
-          </Stack>
-          <Box sx={{ '@media (orientation: portrait)': { display: 'none' } }}>
-            <PlayedToday played={played} />
-          </Box>
-        </Box>
-
-        <CubeBeacon />
-
-        <Stack sx={{ display: 'none', '@media (orientation: portrait)': { display: 'flex', alignItems: 'center', gap: '3vh' } }}>
-          <Stack component="ol" spacing="2vh" sx={{ listStyle: 'none', p: 0, m: 0, textAlign: 'left' }}>
-            {STEPS.map((step, i) => <Step key={step.n} step={step} index={i} />)}
-          </Stack>
+        <Box sx={{ '@media (orientation: portrait)': { display: 'none' } }}>
+          <Steps active={active} />
           <PlayedToday played={played} />
-        </Stack>
+        </Box>
       </Box>
 
+      {/* Espacio reservado al cubo 3D: el lienzo lo mide y coloca ahí el objeto. */}
+      {fallback ? <CubeBeacon /> : <Box ref={anchorRef} aria-hidden sx={{ alignSelf: 'stretch', minHeight: '20vh' }} />}
+
+      <Stack sx={{ display: 'none', '@media (orientation: portrait)': { display: 'flex', alignItems: 'center', gap: '3vh' } }}>
+        <Steps active={active} />
+        <PlayedToday played={played} />
+      </Stack>
     </Box>
+  );
+}
+
+/** Instrucciones. Cuando hay un paso activo, los anteriores se marcan hechos y el resto se atenúa. */
+function Steps({ active }) {
+  return (
+    <Stack component="ol" spacing="2.2vh" sx={{ listStyle: 'none', p: 0, m: 0, mt: '5.5vh', textAlign: 'left',
+      '@media (orientation: portrait)': { mt: 0 } }}>
+      {STEPS.map((step, i) => (
+        <Step key={step.n} step={step} index={i} state={active < 0 ? 'neutral' : i < active ? 'done' : i === active ? 'active' : 'next'} />
+      ))}
+    </Stack>
   );
 }
 
@@ -113,19 +236,28 @@ function PlayedToday({ played }) {
   );
 }
 
-function Step({ step, index }) {
+function Step({ step, index, state }) {
+  const done = state === 'done';
+  const activeNow = state === 'active';
   return (
     <Stack component={m.li} direction="row" spacing="1.4vw" sx={{ alignItems: 'center' }}
-      initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6, delay: 0.3 + index * 0.15, ease: EASE }}>
+      initial={{ opacity: 0, x: -16 }}
+      animate={{ opacity: state === 'next' ? 0.4 : done ? 0.6 : 1, x: 0, scale: activeNow ? 1.04 : 1 }}
+      transition={{ duration: 0.6, delay: state === 'neutral' ? 0.3 + index * 0.15 : 0, ease: EASE }}
+      style={{ transformOrigin: 'left center' }}>
       <Box aria-hidden sx={{
-        width: 'max(52px, 4.4vw)', height: 'max(52px, 4.4vw)', borderRadius: '1.1vw', flexShrink: 0, display: 'grid', placeItems: 'center',
-        border: `1px solid rgba(94,220,151,0.35)`, backgroundColor: 'rgba(94,220,151,0.07)', color: palette.mint,
+        position: 'relative', width: 'max(52px, 4.4vw)', height: 'max(52px, 4.4vw)', borderRadius: '1.1vw', flexShrink: 0, display: 'grid', placeItems: 'center',
+        border: `1px solid ${activeNow ? palette.mint : 'rgba(94,220,151,0.35)'}`,
+        backgroundColor: activeNow ? 'rgba(94,220,151,0.16)' : 'rgba(94,220,151,0.07)', color: palette.mint,
+        transition: 'background-color 400ms, border-color 400ms',
         '& svg': { width: '55%', height: '55%' },
+        ...(activeNow && { '&::after': { content: '""', position: 'absolute', inset: -1, borderRadius: 'inherit', border: `1px solid ${palette.mint}`,
+          animation: 'stepPulse 1.8s ease-out infinite', '@keyframes stepPulse': { from: { transform: 'scale(1)', opacity: 0.7 }, to: { transform: 'scale(1.35)', opacity: 0 } } } }),
       }}>
-        {step.icon}
+        {done ? <CheckGlyph /> : step.icon}
       </Box>
       <Box sx={{ textAlign: 'left' }}>
-        <Typography sx={{ fontSize: 'max(20px, 1.9vw)', fontWeight: 600, lineHeight: 1.15 }}>
+        <Typography sx={{ fontSize: 'max(20px, 1.85vw)', fontWeight: 600, lineHeight: 1.15 }}>
           <Box component="span" sx={{ color: palette.mint, fontVariantNumeric: 'tabular-nums', mr: '0.8vw', fontWeight: 500 }}>{step.n}</Box>
           {step.title}
         </Typography>
@@ -135,11 +267,158 @@ function Step({ step, index }) {
   );
 }
 
+// ─── Escena en curso ────────────────────────────────────────────────────────────────────────
+
+/** Fondo de la escena: video si la escena lo tiene y carga; si no, luz ambiental. */
+function SceneBackdrop({ config, fallback }) {
+  const [videoFailed, setVideoFailed] = useState(false);
+  const showVideo = config.video && !videoFailed;
+  return (
+    <Box sx={{ position: 'absolute', inset: 0 }}>
+      {showVideo && (
+        <Box component="video" src={`${MEDIA_URL}${config.video}`} autoPlay muted playsInline loop onError={() => setVideoFailed(true)}
+          sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.5 }} />
+      )}
+      <Box sx={{ position: 'absolute', inset: 0,
+        background: showVideo
+          ? 'linear-gradient(90deg, rgba(11,13,13,.95) 0%, rgba(11,13,13,.65) 50%, rgba(11,13,13,.35) 100%)'
+          : `radial-gradient(60vw 70vh at 74% 48%, ${palette.mintSoft}, transparent 70%)` }} />
+      {fallback && !showVideo && <Materials />}
+    </Box>
+  );
+}
+
+function Playing({ current, now, stateKey }) {
+  const { scene, player } = current;
+  const config = scene.config || {};
+  const start = Date.parse(current.started_at);
+  const end = Date.parse(current.ends_at);
+  const remaining = Math.max(0, Math.ceil((end - now) / 1000));
+  const progress = Math.min(1, Math.max(0, (now - start) / (end - start || 1)));
+  const intro = stateKey === 'CHALLENGE_START';
+
+  return (
+    <Box sx={{ position: 'absolute', inset: 0 }}>
+      <Stack sx={{ justifyContent: 'space-between', position: 'relative', height: '100%', p: '6vh 6vw' }}>
+        <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <Box>
+            <Typography sx={{ fontSize: 'max(13px, 1vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
+              Beyond Challenge
+            </Typography>
+            {/* Las instrucciones se reducen a un rastro: los dos primeros pasos ya ocurrieron. */}
+            <StepTrail />
+          </Box>
+          <Countdown remaining={remaining} progress={progress} />
+        </Stack>
+
+        {/* Narrativa progresiva: escena → titular → dato. Espera a que termine el arranque del cubo. */}
+        <Box component={m.div} initial="hidden" animate="show"
+          sx={{ maxWidth: '50vw', '@media (orientation: portrait)': { maxWidth: 'none', mt: '42vh' } }}
+          variants={{ show: { transition: { staggerChildren: 0.5, delayChildren: intro ? 1.4 : 0.3 } } }}>
+          <m.div variants={reveal}>
+            <Typography sx={{ fontSize: 'max(16px, 1.25vw)', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint }}>
+              {scene.name}
+            </Typography>
+          </m.div>
+          <m.div variants={reveal}>
+            <Typography sx={{ fontSize: '5vw', fontWeight: 800, lineHeight: 1.02, mt: '2.4vh', letterSpacing: '-0.035em',
+              '@media (orientation: portrait)': { fontSize: '9vw' } }}>
+              {config.headline || scene.name}
+            </Typography>
+          </m.div>
+          {config.fact && (
+            <m.div variants={reveal}>
+              <Typography sx={{ fontSize: 'max(20px, 1.9vw)', color: palette.text, opacity: 0.82, mt: '4vh', maxWidth: '46vw', lineHeight: 1.35,
+                '@media (orientation: portrait)': { fontSize: '4vw', maxWidth: 'none' } }}>
+                {config.fact}
+              </Typography>
+            </m.div>
+          )}
+        </Box>
+
+        <Stack direction="row" sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          {player ? (
+            <Typography sx={{ fontSize: 'max(18px, 1.5vw)', color: palette.textSecondary }}>
+              Juega <b style={{ color: palette.text }}>{player.first_name}</b>
+              {player.company ? ` · ${player.company}` : ''}
+            </Typography>
+          ) : <span />}
+          <Typography sx={{ fontSize: 'max(13px, 1.05vw)', color: palette.textMuted }}>Rennueva · segunda vida de los materiales</Typography>
+        </Stack>
+      </Stack>
+      <Box sx={{ position: 'absolute', left: 0, bottom: 0, height: '0.8vh', width: '100%', transformOrigin: 'left',
+        transform: `scaleX(${progress})`, backgroundColor: palette.mint, transition: 'transform 250ms linear' }} />
+    </Box>
+  );
+}
+
+function StepTrail() {
+  return (
+    <Stack direction="row" spacing="1.2vw" sx={{ mt: '1.6vh', alignItems: 'center' }}>
+      {STEPS.map((step, i) => (
+        <Stack key={step.n} component={m.div} direction="row" spacing="0.4vw" sx={{ alignItems: 'center' }}
+          initial={{ opacity: 0, y: -6 }} animate={{ opacity: i < 2 ? 0.6 : 1, y: 0 }} transition={{ delay: 0.2 + i * 0.12, duration: 0.5 }}>
+          <Box aria-hidden sx={{ width: 'max(16px, 1.1vw)', height: 'max(16px, 1.1vw)', color: palette.mint, '& svg': { width: '100%', height: '100%' } }}>
+            {i < 2 ? <CheckGlyph /> : step.icon}
+          </Box>
+          <Typography sx={{ fontSize: 'max(12px, 0.85vw)', color: i < 2 ? palette.textMuted : palette.text }}>{step.title}</Typography>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+const reveal = {
+  hidden: { opacity: 0, y: 28, clipPath: 'inset(0 0 100% 0)' },
+  show: { opacity: 1, y: 0, clipPath: 'inset(0 0 -20% 0)', transition: { duration: 0.9, ease: EASE } },
+};
+
+/** Cierre: confirma la participación y anticipa el regreso a la espera. Con 3D, el cubo va arriba. */
+function Outro({ player, fallback }) {
+  return (
+    <Stack sx={{ alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center', px: '6vw', pt: fallback ? 0 : '34vh' }}>
+      {fallback && (
+        <Box aria-hidden sx={{ position: 'relative', width: 'max(84px, 7vw)', height: 'max(84px, 7vw)', mb: '4vh' }}>
+          <Box component="svg" viewBox="0 0 100 100" sx={{ width: '100%', height: '100%' }}>
+            <m.circle cx="50" cy="50" r="44" fill="none" stroke={palette.mint} strokeWidth="4"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, ease: EASE }} />
+            <m.path d="M 31 52 L 45 65 L 70 38" fill="none" stroke={palette.mint} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.45, delay: 0.55, ease: EASE }} />
+          </Box>
+        </Box>
+      )}
+      <Typography sx={{ fontSize: 'max(14px, 1.2vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
+        Reto completado
+      </Typography>
+      <Typography sx={{ fontSize: '5.4vw', fontWeight: 800, lineHeight: 1.02, mt: '2vh', letterSpacing: '-0.035em',
+        '@media (orientation: portrait)': { fontSize: '10vw' } }}>
+        ¡Gracias por jugar{player?.first_name ? `, ${player.first_name}` : ''}!
+      </Typography>
+      <Typography sx={{ fontSize: 'max(18px, 1.7vw)', color: palette.textSecondary, mt: '2.6vh' }}>
+        Cada material que regresa al ciclo cuenta.
+      </Typography>
+      <Typography sx={{ fontSize: 'max(14px, 1.1vw)', color: palette.textMuted, mt: '5vh' }}>
+        En un momento, el siguiente reto
+      </Typography>
+    </Stack>
+  );
+}
+
+function CheckGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12.5l4.2 4.2L19 7" />
+    </svg>
+  );
+}
+
+// ─── Ambiente y respaldo sin WebGL ──────────────────────────────────────────────────────────
+
 /**
  * Fondo ambiental: dos manchas de luz que se desplazan muy despacio (60 s por ciclo) y una
  * trama de puntos. Solo transform/opacity; se congela con "reducir movimiento".
  */
-function Ambient() {
+function Ambient({ withParticles = true }) {
   return (
     <Box aria-hidden sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       <Box sx={{ position: 'absolute', width: '70vw', height: '70vw', left: '-15vw', top: '-30vw', borderRadius: '50%',
@@ -153,7 +432,7 @@ function Ambient() {
       <Box sx={{ position: 'absolute', inset: 0, opacity: 0.35,
         backgroundImage: 'radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1px)', backgroundSize: '2.4vw 2.4vw',
         maskImage: 'radial-gradient(ellipse at 70% 50%, black 10%, transparent 70%)' }} />
-      <Particles />
+      {withParticles && <Particles />}
     </Box>
   );
 }
@@ -208,104 +487,6 @@ function CubeBeacon() {
   );
 }
 
-// ─── Escena en curso ────────────────────────────────────────────────────────────────────────
-
-function Playing({ current, clockOffset }) {
-  const { scene, player } = current;
-  const config = scene.config || {};
-  const start = new Date(current.started_at).getTime();
-  const end = new Date(current.ends_at).getTime();
-  const [now, setNow] = useState(() => Date.now() + clockOffset);
-  const [videoFailed, setVideoFailed] = useState(false);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now() + clockOffset), 250);
-    return () => window.clearInterval(id);
-  }, [clockOffset]);
-
-  const remaining = Math.max(0, Math.ceil((end - now) / 1000));
-  const progress = Math.min(1, Math.max(0, (now - start) / (end - start || 1)));
-  const showVideo = config.video && !videoFailed;
-  const finished = remaining === 0;
-
-  return (
-    <Box sx={{ position: 'absolute', inset: 0 }}>
-      <AnimatePresence mode="wait">
-        {finished ? (
-          // La escena terminó en la TV pero el servidor aún no la cierra (máx. un ciclo de polling).
-          <m.div key="outro" style={{ position: 'absolute', inset: 0 }}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: EASE }}>
-            <Outro player={player} />
-          </m.div>
-        ) : (
-          <m.div key="scene" style={{ position: 'absolute', inset: 0 }} exit={{ opacity: 0, scale: 1.02, transition: { duration: 0.4 } }}>
-            {showVideo && (
-              <Box component="video" src={`${MEDIA_URL}${config.video}`} autoPlay muted playsInline loop
-                onError={() => setVideoFailed(true)}
-                sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.55 }} />
-            )}
-            <Box sx={{ position: 'absolute', inset: 0,
-              background: showVideo
-                ? 'linear-gradient(90deg, rgba(11,13,13,.95) 0%, rgba(11,13,13,.6) 55%, rgba(11,13,13,.2) 100%)'
-                : `radial-gradient(70vw 70vh at 80% 40%, ${palette.mintSoft}, transparent 70%), ${palette.bg}` }} />
-            {!showVideo && <Materials />}
-
-            <Stack sx={{ justifyContent: 'space-between', position: 'relative', height: '100%', p: '6vh 6vw' }}>
-              <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                <Typography sx={{ fontSize: 'max(13px, 1vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
-                  Beyond Challenge
-                </Typography>
-                <Countdown remaining={remaining} progress={progress} />
-              </Stack>
-
-              {/* Narrativa progresiva: escena → titular → dato, con medio segundo entre cada uno. */}
-              <Box component={m.div} initial="hidden" animate="show" sx={{ maxWidth: '64vw', '@media (orientation: portrait)': { maxWidth: 'none' } }}
-                variants={{ show: { transition: { staggerChildren: 0.5, delayChildren: 0.5 } } }}>
-                <m.div variants={reveal}>
-                  <Typography sx={{ fontSize: 'max(16px, 1.3vw)', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint }}>
-                    {scene.name}
-                  </Typography>
-                </m.div>
-                <m.div variants={reveal}>
-                  <Typography sx={{ fontSize: '5.6vw', fontWeight: 800, lineHeight: 1, mt: '2.4vh', letterSpacing: '-0.035em',
-                    '@media (orientation: portrait)': { fontSize: '10vw' } }}>
-                    {config.headline || scene.name}
-                  </Typography>
-                </m.div>
-                {config.fact && (
-                  <m.div variants={reveal}>
-                    <Typography sx={{ fontSize: 'max(20px, 2vw)', color: palette.text, opacity: 0.82, mt: '4vh', maxWidth: '52vw', lineHeight: 1.35,
-                      '@media (orientation: portrait)': { fontSize: '4vw', maxWidth: 'none' } }}>
-                      {config.fact}
-                    </Typography>
-                  </m.div>
-                )}
-              </Box>
-
-              <Stack direction="row" sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
-                {player ? (
-                  <Typography sx={{ fontSize: 'max(18px, 1.5vw)', color: palette.textSecondary }}>
-                    Juega <b style={{ color: palette.text }}>{player.first_name}</b>
-                    {player.company ? ` · ${player.company}` : ''}
-                  </Typography>
-                ) : <span />}
-                <Typography sx={{ fontSize: 'max(13px, 1.05vw)', color: palette.textMuted }}>Rennueva · segunda vida de los materiales</Typography>
-              </Stack>
-            </Stack>
-            <Box sx={{ position: 'absolute', left: 0, bottom: 0, height: '0.8vh', width: '100%', transformOrigin: 'left',
-              transform: `scaleX(${progress})`, backgroundColor: palette.mint, transition: 'transform 250ms linear' }} />
-          </m.div>
-        )}
-      </AnimatePresence>
-    </Box>
-  );
-}
-
-const reveal = {
-  hidden: { opacity: 0, y: 28 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.9, ease: EASE } },
-};
-
 function Countdown({ remaining, progress }) {
   const r = 45;
   const circumference = 2 * Math.PI * r;
@@ -343,36 +524,6 @@ function Materials() {
         }} />
       ))}
     </Box>
-  );
-}
-
-/** Cierre: confirma la participación y anticipa el regreso a la espera (lo decide el servidor). */
-function Outro({ player }) {
-  return (
-    <Stack sx={{ alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center', px: '6vw',
-      background: `radial-gradient(50vw 50vh at 50% 50%, ${palette.mintSoft}, transparent 70%), ${palette.bg}` }}>
-      <Box aria-hidden sx={{ position: 'relative', width: 'max(84px, 7vw)', height: 'max(84px, 7vw)', mb: '4vh' }}>
-        <Box component="svg" viewBox="0 0 100 100" sx={{ width: '100%', height: '100%' }}>
-          <m.circle cx="50" cy="50" r="44" fill="none" stroke={palette.mint} strokeWidth="4"
-            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, ease: EASE }} />
-          <m.path d="M 31 52 L 45 65 L 70 38" fill="none" stroke={palette.mint} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
-            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.45, delay: 0.55, ease: EASE }} />
-        </Box>
-      </Box>
-      <Typography sx={{ fontSize: 'max(14px, 1.2vw)', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
-        Reto completado
-      </Typography>
-      <Typography sx={{ fontSize: '6vw', fontWeight: 800, lineHeight: 1.02, mt: '2vh', letterSpacing: '-0.035em',
-        '@media (orientation: portrait)': { fontSize: '10vw' } }}>
-        ¡Gracias por jugar{player?.first_name ? `, ${player.first_name}` : ''}!
-      </Typography>
-      <Typography sx={{ fontSize: 'max(18px, 1.8vw)', color: palette.textSecondary, mt: '3vh' }}>
-        Cada material que regresa al ciclo cuenta.
-      </Typography>
-      <Typography sx={{ fontSize: 'max(14px, 1.1vw)', color: palette.textMuted, mt: '6vh' }}>
-        En un momento, el siguiente reto
-      </Typography>
-    </Stack>
   );
 }
 

@@ -118,7 +118,7 @@ function ScreenRunner({ code, screenKey, onInvalidKey }) {
   } else {
     content = state.kind === 'COLLECTIVE_WALL'
       ? <WallView state={state} items={items} freshIds={freshIds} />
-      : <SceneView state={state} clockOffset={clockOffset} />;
+      : <SceneView state={state} clockOffset={clockOffset} offline={offline} />;
   }
 
   return <ScreenShell offline={offline && Boolean(state) && !outage}>{content}</ScreenShell>;
