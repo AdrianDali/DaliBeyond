@@ -89,7 +89,7 @@ function AccessLinkContent({ participant, onClose }) {
                   <InputAdornment position="end">
                     <Tooltip title={copied ? 'Copiado' : 'Copiar enlace'}>
                       <IconButton edge="end" size="small" onClick={copy} aria-label={copied ? 'Enlace copiado' : 'Copiar enlace'}
-                        sx={{ color: copied ? palette.mint : undefined }}>
+                        sx={{ color: copied ? palette.green : undefined }}>
                         <AnimatePresence mode="wait" initial={false}>
                           <m.span key={copied ? 'ok' : 'copy'} variants={variants.pop} initial="hidden" animate="show" exit="exit"
                             style={{ display: 'flex' }}>
@@ -145,7 +145,7 @@ function Identity({ participant, align = 'center' }) {
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', alignSelf: align === 'center' ? 'center' : 'stretch',
       p: 1.25, pr: 2, borderRadius: `${radius.md}px`, border: `1px solid ${palette.border}`, backgroundColor: palette.bgElevated }}>
-      <Avatar sx={{ width: 36, height: 36, bgcolor: palette.surfaceSelected, color: palette.mint, fontSize: type.small, fontWeight: 600 }}>
+      <Avatar sx={{ width: 36, height: 36, bgcolor: palette.surfaceSelected, color: palette.gold, fontSize: type.small, fontWeight: 600 }}>
         {initials}
       </Avatar>
       <Box sx={{ minWidth: 0 }}>

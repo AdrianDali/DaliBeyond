@@ -123,7 +123,7 @@ export function createEnergyCore(quality, keep, random = Math.random) {
 
   const shellUniforms = {
     uTime: { value: 0 }, uPower: { value: 0.3 }, uMorph: { value: 0 },
-    uColorA: { value: new THREE.Color('#04140c') }, uColorB: { value: new THREE.Color('#5EDC97') },
+    uColorA: { value: new THREE.Color('#060402') }, uColorB: { value: new THREE.Color('#E8C583') },
   };
   const shell = new THREE.Mesh(
     keep(new THREE.IcosahedronGeometry(0.36, quality.key === 'low' ? 3 : 5)),
@@ -131,11 +131,11 @@ export function createEnergyCore(quality, keep, random = Math.random) {
   );
   group.add(shell);
 
-  const latticeMat = keep(new THREE.LineBasicMaterial({ color: '#5EDC97', transparent: true, opacity: 0.4, toneMapped: false, depthWrite: false }));
+  const latticeMat = keep(new THREE.LineBasicMaterial({ color: '#E8C583', transparent: true, opacity: 0.4, toneMapped: false, depthWrite: false }));
   const lattice = new THREE.LineSegments(keep(new THREE.EdgesGeometry(keep(new THREE.IcosahedronGeometry(0.5, 1)))), latticeMat);
   group.add(lattice);
 
-  const gyroMat = keep(new THREE.MeshStandardMaterial({ color: '#2b3833', metalness: 1, roughness: 0.32, emissive: new THREE.Color('#5EDC97'), emissiveIntensity: 0.15, envMapIntensity: 1 }));
+  const gyroMat = keep(new THREE.MeshStandardMaterial({ color: '#2b3833', metalness: 1, roughness: 0.32, emissive: new THREE.Color('#E8C583'), emissiveIntensity: 0.15, envMapIntensity: 1 }));
   const gyroscope = new THREE.Group();
   const gyroRings = [0.62, 0.71, 0.8].map((r, i) => {
     const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(r, 0.011 + i * 0.002, 8, 96)), gyroMat);
@@ -148,7 +148,7 @@ export function createEnergyCore(quality, keep, random = Math.random) {
   });
   group.add(gyroscope);
 
-  const filamentUniforms = { uTime: { value: 0 }, uPower: { value: 0.3 }, uColor: { value: new THREE.Color('#5EDC97') } };
+  const filamentUniforms = { uTime: { value: 0 }, uPower: { value: 0.3 }, uColor: { value: new THREE.Color('#E8C583') } };
   const filaments = new THREE.LineSegments(
     keep(filamentGeometry(quality.key === 'low' ? 8 : 16, random)),
     keep(new THREE.ShaderMaterial({ vertexShader: filamentVertex, fragmentShader: filamentFragment, uniforms: filamentUniforms,
@@ -160,7 +160,7 @@ export function createEnergyCore(quality, keep, random = Math.random) {
   keep(particles);
   group.add(particles.points);
 
-  const light = new THREE.PointLight('#5EDC97', 0, 3.2, 2);
+  const light = new THREE.PointLight('#E8C583', 0, 3.2, 2);
   group.add(light);
 
   return {

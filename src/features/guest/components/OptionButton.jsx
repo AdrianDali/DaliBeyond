@@ -17,11 +17,11 @@ export default function OptionButton({ label, selected, onClick, compact = false
         fontSize: compact ? '0.98rem' : { xs: '1.1rem', sm: '1.2rem' },
         color: palette.text,
         backgroundColor: selected ? palette.surfaceSelected : palette.surface,
-        border: `1.5px solid ${selected ? palette.mint : palette.border}`,
+        border: `1.5px solid ${selected ? palette.gold : palette.border}`,
         transition: 'border-color 140ms ease, background-color 140ms ease, transform 80ms ease',
-        '&:hover': { borderColor: selected ? palette.mint : palette.borderStrong },
+        '&:hover': { borderColor: selected ? palette.gold : palette.borderStrong },
         '&:active': { transform: 'scale(0.99)' },
-        '&.Mui-focusVisible': { outline: `2px solid ${palette.mint}`, outlineOffset: 2 },
+        '&.Mui-focusVisible': { outline: `2px solid ${palette.gold}`, outlineOffset: 2 },
       }}
     >
       {label}

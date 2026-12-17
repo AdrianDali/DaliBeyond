@@ -12,7 +12,7 @@ export function SegmentedGauge({ score, cuts = [50, 75] }) {
   const segments = [
     { from: 0, to: cuts[0], color: palette.red },
     { from: cuts[0], to: cuts[1], color: palette.yellow },
-    { from: cuts[1], to: 100, color: palette.mint },
+    { from: cuts[1], to: 100, color: palette.green },
   ];
   return (
     <Box sx={{ position: 'relative', height: 8, my: 3 }} aria-hidden>

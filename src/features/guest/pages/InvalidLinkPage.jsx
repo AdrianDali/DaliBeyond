@@ -20,7 +20,7 @@ export default function InvalidLinkPage() {
         <Panel>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
             <Box sx={{ width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center',
-              backgroundColor: palette.mintSoft, color: palette.mint, flexShrink: 0 }}>
+              backgroundColor: palette.goldSoft, color: palette.gold, flexShrink: 0 }}>
               <NfcRoundedIcon />
             </Box>
             <Box>

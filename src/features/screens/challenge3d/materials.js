@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { MINT } from './config';
+import { GOLD } from './config';
 
 /**
  * Paleta PBR del cubo. Todos los materiales son compartidos (una instancia por tipo) y el
@@ -67,7 +67,7 @@ export function createMaterials(quality, keep) {
   }));
 
   const accent = keep(new THREE.MeshStandardMaterial({
-    color: MINT, emissive: new THREE.Color(MINT), emissiveIntensity: 0.8, roughness: 0.4, metalness: 0,
+    color: GOLD, emissive: new THREE.Color(GOLD), emissiveIntensity: 0.8, roughness: 0.4, metalness: 0,
     transparent: true, opacity: 0.8, toneMapped: false,
   }));
 

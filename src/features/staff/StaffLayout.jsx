@@ -200,7 +200,7 @@ function BrandMark({ size = 28 }) {
   return (
     <Box aria-hidden sx={{
       width: size, height: size, borderRadius: `${radius.sm}px`, flexShrink: 0, display: 'grid', placeItems: 'center',
-      backgroundColor: palette.mint, color: palette.ink, fontWeight: 800, fontSize: size * 0.4, letterSpacing: '-0.04em',
+      backgroundColor: palette.gold, color: palette.ink, fontWeight: 800, fontSize: size * 0.4, letterSpacing: '-0.04em',
     }}>
       B27
     </Box>
@@ -316,14 +316,14 @@ function NavItem({ item, collapsed, count, active, onNavigate }) {
         justifyContent: collapsed ? 'center' : 'flex-start', color: palette.textSecondary,
         transition: transition(), '&:hover': { backgroundColor: palette.surfaceAlt, color: palette.text },
         '&.Mui-focusVisible': { ...focusRing, outlineOffset: -2 },
-        '&.active': { color: palette.text, '& .MuiListItemIcon-root': { color: palette.mint } },
+        '&.active': { color: palette.text, '& .MuiListItemIcon-root': { color: palette.gold } },
       }}>
         {active && (
           // Fondo e indicador compartidos entre ítems (layoutId): al cambiar de módulo se deslizan
           // del anterior al nuevo en lugar de aparecer y desaparecer.
           <m.span layoutId="nav-active" transition={spring.indicator} aria-hidden
             style={{ position: 'absolute', inset: 0, borderRadius: radius.md, backgroundColor: palette.surfaceSelected, zIndex: 0 }}>
-            <span style={{ position: 'absolute', left: -10, top: 10, bottom: 10, width: 3, borderRadius: 2, backgroundColor: palette.mint }} />
+            <span style={{ position: 'absolute', left: -10, top: 10, bottom: 10, width: 3, borderRadius: 2, backgroundColor: palette.gold }} />
           </m.span>
         )}
         <ListItemIcon sx={{ minWidth: collapsed ? 0 : 36, color: 'inherit', position: 'relative', '& svg': { fontSize: 20 } }}>
@@ -369,7 +369,7 @@ function MobileNav({ pathname }) {
                   {item.icon}
                 </Badge>
               ) : item.icon}
-              sx={{ minWidth: 0, px: 0.5, color: palette.textMuted, '&.Mui-selected': { color: palette.mint },
+              sx={{ minWidth: 0, px: 0.5, color: palette.textMuted, '&.Mui-selected': { color: palette.gold },
                 '& .MuiBottomNavigationAction-label': { fontSize: '0.6875rem', mt: 0.25, '&.Mui-selected': { fontSize: '0.6875rem' } } }} />
           );
         })}

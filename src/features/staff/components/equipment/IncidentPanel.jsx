@@ -33,7 +33,7 @@ export default function IncidentPanel({ incidents, stageLabel, onLocate }) {
   if (!incidents.length) {
     return (
       <Paper id="incidencias" sx={{ mb: 2, px: 2, py: 1.25, display: 'flex', alignItems: 'center', gap: 1.25 }}>
-        <CheckCircleOutlineRoundedIcon sx={{ color: palette.mint, fontSize: 20 }} />
+        <CheckCircleOutlineRoundedIcon sx={{ color: palette.green, fontSize: 20 }} />
         <Typography variant="body2" sx={{ fontWeight: 500 }}>Sin incidencias de equipos</Typography>
         <Typography variant="caption" sx={{ color: palette.textMuted }}>Todos los equipos activos reportan con normalidad.</Typography>
       </Paper>

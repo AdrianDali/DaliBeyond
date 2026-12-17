@@ -6,18 +6,18 @@ import { palette } from '../../../theme/tokens';
  * Estado de pantalla pública a pantalla completa (preparación, conexión, fuera de servicio).
  * Pensado para leerse a distancia: tipografía en vw y nada de información técnica.
  */
-export default function PublicState({ title, message, tone = palette.mint, code, busy = false }) {
+export default function PublicState({ title, message, tone = palette.gold, code, busy = false }) {
   return (
     <Stack role="status" aria-live="polite" sx={{
       height: '100%', justifyContent: 'center', alignItems: 'flex-start', px: '8vw', position: 'relative',
-      background: `radial-gradient(60vw 60vh at 85% 15%, ${palette.mintSoft}, transparent 70%), ${palette.bg}`,
+      background: `radial-gradient(60vw 60vh at 85% 15%, ${palette.goldGlow}, transparent 70%), ${palette.bg}`,
     }}>
       <Stack direction="row" spacing="1vw" sx={{ alignItems: 'center', mb: '6vh' }}>
         <Box aria-hidden sx={{ width: '3.2vw', height: '3.2vw', borderRadius: '0.6vw', display: 'grid', placeItems: 'center',
-          backgroundColor: palette.mint, color: palette.ink, fontWeight: 800, fontSize: '1.2vw', letterSpacing: '-0.04em' }}>
+          backgroundColor: palette.gold, color: palette.ink, fontWeight: 800, fontSize: '1.2vw', letterSpacing: '-0.04em' }}>
           B27
         </Box>
-        <Typography sx={{ fontSize: '1.3vw', letterSpacing: '0.4em', textTransform: 'uppercase', color: palette.mint }}>
+        <Typography sx={{ fontSize: '1.3vw', letterSpacing: '0.4em', textTransform: 'uppercase', color: palette.gold }}>
           Beyond 2027 · Rennueva
         </Typography>
       </Stack>

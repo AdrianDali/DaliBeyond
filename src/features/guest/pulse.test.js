@@ -72,7 +72,7 @@ describe('helpers', () => {
 
   it('scoreColor usa los umbrales provisionales', () => {
     expect(scoreColor(null)).toBe(palette.textSecondary);
-    expect(scoreColor(80)).toBe(palette.mint);
+    expect(scoreColor(80)).toBe(palette.green);
     expect(scoreColor(68)).toBe(palette.yellow);
     expect(scoreColor(55)).toBe(palette.orange);
     expect(scoreColor(20)).toBe(palette.red);

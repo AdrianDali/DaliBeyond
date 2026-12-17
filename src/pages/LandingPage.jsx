@@ -11,7 +11,7 @@ export default function LandingPage() {
   const hasToken = Boolean(getGuestToken());
   return (
     <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', px: 2,
-      background: `radial-gradient(90% 50% at 50% 0%, ${palette.mintSoft}, transparent 65%), ${palette.bg}` }}>
+      background: `radial-gradient(90% 50% at 50% 0%, ${palette.goldGlow}, transparent 65%), ${palette.bg}` }}>
       <Stack spacing={3} sx={{ maxWidth: 480, width: '100%', py: 6 }}>
         <BrandLine />
         <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '2.8rem', sm: '3.4rem' }, lineHeight: 1.05 }}>
@@ -23,7 +23,7 @@ export default function LandingPage() {
         <Panel>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
             <Box sx={{ width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center',
-              backgroundColor: palette.mintSoft, color: palette.mint, flexShrink: 0 }}>
+              backgroundColor: palette.goldSoft, color: palette.gold, flexShrink: 0 }}>
               <NfcRoundedIcon />
             </Box>
             <Typography color="text.secondary">

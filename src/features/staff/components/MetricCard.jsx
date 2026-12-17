@@ -40,7 +40,7 @@ export default function MetricCard({ label, value, unit, context, ratio, tone, i
           {rose && (
             // Se vuelve a montar con cada cambio (key) y se desvanece solo: nada de timers.
             <Box key={version} component="span" aria-hidden sx={{
-              fontSize: type.caption, fontWeight: 600, color: palette.mint, ...tabular,
+              fontSize: type.caption, fontWeight: 600, color: palette.green, ...tabular,
               animation: `deltaIn 4s ${motion.easingOut} forwards`,
               '@keyframes deltaIn': {
                 '0%': { opacity: 0, transform: 'translateY(4px)' },
@@ -58,7 +58,7 @@ export default function MetricCard({ label, value, unit, context, ratio, tone, i
         <Box sx={{ height: 3, borderRadius: 2, backgroundColor: palette.track, overflow: 'hidden' }} aria-hidden>
           <m.div initial={{ scaleX: 0 }} animate={{ scaleX: Math.max(0, Math.min(1, ratio)) }}
             transition={{ duration: 0.6, ease: ease.out }}
-            style={{ height: '100%', backgroundColor: palette.mint, transformOrigin: 'left' }} />
+            style={{ height: '100%', backgroundColor: palette.gold, transformOrigin: 'left' }} />
         </Box>
       )}
       {context && <Typography variant="caption" sx={{ color: palette.textMuted, mt: 'auto !important' }}>{context}</Typography>}

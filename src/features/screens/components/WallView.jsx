@@ -37,7 +37,7 @@ export default function WallView({ state, items, freshIds }) {
   return (
     <Box sx={{
       position: 'relative', height: '100%', display: 'grid', gridTemplateColumns: layout === 'invite' ? '1fr' : '27vw 1fr',
-      background: `radial-gradient(70vw 70vh at 0% 0%, ${palette.mintSoft}, transparent 60%), ${palette.bg}`,
+      background: `radial-gradient(70vw 70vh at 0% 0%, ${palette.goldGlow}, transparent 60%), ${palette.bg}`,
       '@media (orientation: portrait)': { gridTemplateColumns: '1fr', gridTemplateRows: layout === 'invite' ? '1fr' : 'auto 1fr' },
     }}>
       <WallAmbient />
@@ -71,7 +71,7 @@ function WallAmbient() {
   return (
     <Box aria-hidden sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
       <Box sx={{ position: 'absolute', width: '55vw', height: '55vw', right: '-18vw', bottom: '-25vw', borderRadius: '50%',
-        background: 'radial-gradient(closest-side, rgba(94,220,151,0.08), transparent)',
+        background: 'radial-gradient(closest-side, rgba(232,197,131,0.08), transparent)',
         animation: 'wallDrift 80s ease-in-out infinite alternate',
         '@keyframes wallDrift': { to: { transform: 'translate(-8vw, -6vh) scale(1.12)' } } }} />
     </Box>
@@ -82,10 +82,10 @@ function Brand() {
   return (
     <Stack direction="row" spacing="0.8vw" sx={{ alignItems: 'center' }}>
       <Box aria-hidden sx={{ width: 'max(32px, 2.4vw)', height: 'max(32px, 2.4vw)', borderRadius: '0.45vw', display: 'grid', placeItems: 'center',
-        backgroundColor: palette.mint, color: palette.ink, fontWeight: 800, fontSize: 'max(12px, 0.9vw)', letterSpacing: '-0.04em' }}>
+        backgroundColor: palette.gold, color: palette.ink, fontWeight: 800, fontSize: 'max(12px, 0.9vw)', letterSpacing: '-0.04em' }}>
         B27
       </Box>
-      <Typography noWrap sx={{ fontSize: 'max(12px, 0.85vw)', letterSpacing: '0.28em', textTransform: 'uppercase', color: palette.mint }}>
+      <Typography noWrap sx={{ fontSize: 'max(12px, 0.85vw)', letterSpacing: '0.28em', textTransform: 'uppercase', color: palette.gold }}>
         Beyond 2027 · Rennueva
       </Typography>
     </Stack>
@@ -126,7 +126,7 @@ function Stats({ stats, inline = false }) {
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: inline ? 'repeat(5, 1fr)' : '1fr 1fr', gap: '1.4vh 1vw',
         '@media (orientation: portrait)': { gridTemplateColumns: 'repeat(5, 1fr)' } }}>
-        <Stat label="Compromisos" value={stats.feedback_approved} accent={palette.mint} />
+        <Stat label="Compromisos" value={stats.feedback_approved} accent={palette.gold} />
         <Stat label="Asistentes" value={stats.checked_in} />
         <Stat label="Diagnósticos" value={stats.assessments_completed} wide={!inline} />
         <Stat label="Ambiental" value={stats.averages?.environmental} suffix="/100" note="índice promedio" />
@@ -164,7 +164,7 @@ function Stat({ label, value, accent = palette.text, suffix, note, wide = false 
 function JoinHint() {
   return (
     <Stack direction="row" spacing="0.9vw" sx={{ alignItems: 'center', p: '1.8vh 1.2vw', borderRadius: '0.8vw',
-      border: `1px solid ${palette.border}`, backgroundColor: 'rgba(94,220,151,0.06)',
+      border: `1px solid ${palette.border}`, backgroundColor: 'rgba(232,197,131,0.06)',
       '@media (orientation: portrait)': { display: 'none' } }}>
       <Box aria-hidden sx={{ px: '0.6vw', minWidth: 'max(40px, 3vw)', height: 'max(36px, 2.6vw)', flexShrink: 0, borderRadius: '0.5vw', display: 'grid', placeItems: 'center',
         backgroundColor: palette.orange, color: palette.ink, fontWeight: 800, fontSize: 'max(12px, 0.85vw)' }}>
@@ -186,7 +186,7 @@ function Invitation({ prompt, stats }) {
       <Box sx={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '5vw', alignItems: 'center',
         '@media (orientation: portrait)': { gridTemplateColumns: '1fr' } }}>
         <Box>
-          <Typography sx={{ fontSize: 'max(14px, 1.15vw)', letterSpacing: '0.38em', textTransform: 'uppercase', color: palette.mint }}>
+          <Typography sx={{ fontSize: 'max(14px, 1.15vw)', letterSpacing: '0.38em', textTransform: 'uppercase', color: palette.gold }}>
             Muro de compromisos
           </Typography>
           <Typography component="h1" sx={{ fontSize: '4.6vw', fontWeight: 700, lineHeight: 1.04, letterSpacing: '-0.035em', mt: '3vh',
@@ -223,14 +223,14 @@ function ParticipationField({ attendees, commitments }) {
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(max(10px, 1.1vw), 1fr))', gap: 'max(6px, 0.55vw)' }}>
             {Array.from({ length: dots }, (_, i) => (
               <Box key={i} sx={{ aspectRatio: '1', borderRadius: '30%',
-                backgroundColor: i < lit ? palette.mint : 'rgba(255,255,255,0.08)',
+                backgroundColor: i < lit ? palette.green : 'rgba(255,255,255,0.08)',
                 animation: `dotIn 600ms ${Math.min(i * 6, 1200)}ms both`,
                 '@keyframes dotIn': { from: { opacity: 0, transform: 'scale(0.4)' }, to: { opacity: 1, transform: 'none' } } }} />
             ))}
           </Box>
           <Typography sx={{ fontSize: 'max(13px, 1vw)', color: palette.textMuted, mt: '2vh' }}>
             {per === 1 ? 'Cada punto es un asistente' : `Cada punto representa ${per} asistentes`}
-            {' · '}<Box component="span" sx={{ color: palette.mint }}>en verde, quienes ya compartieron su compromiso</Box>
+            {' · '}<Box component="span" sx={{ color: palette.green }}>en verde, quienes ya compartieron su compromiso</Box>
           </Typography>
         </>
       )}
@@ -252,11 +252,11 @@ function Spotlight({ item, fresh, first, large }) {
           sx={{
             position: 'relative', width: '100%', p: large ? '6vh 4vw' : '4vh 2.6vw', borderRadius: '1.2vw',
             background: `linear-gradient(135deg, ${palette.surfaceSelected}, ${palette.surface})`,
-            border: `1px solid rgba(94,220,151,${fresh ? 0.55 : 0.3})`, transition: 'border-color 2s',
-            boxShadow: fresh ? '0 0 0 1px rgba(94,220,151,0.25), 0 2vh 6vh rgba(94,220,151,0.08)' : 'none',
+            border: `1px solid rgba(232,197,131,${fresh ? 0.55 : 0.3})`, transition: 'border-color 2s',
+            boxShadow: fresh ? '0 0 0 1px rgba(232,197,131,0.25), 0 2vh 6vh rgba(232,197,131,0.08)' : 'none',
           }}>
           {first && <FirstBurst />}
-          <Typography sx={{ fontSize: 'max(12px, 0.95vw)', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint, mb: '2vh' }}>
+          <Typography sx={{ fontSize: 'max(12px, 0.95vw)', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.gold, mb: '2vh' }}>
             {first ? 'Primer compromiso del día' : fresh ? 'Nuevo compromiso' : 'Compromiso más reciente'}
           </Typography>
           <Typography component="blockquote" sx={{
@@ -267,7 +267,7 @@ function Spotlight({ item, fresh, first, large }) {
             “{item.body}”
           </Typography>
           <Stack direction="row" spacing="1vw" sx={{ alignItems: 'baseline', mt: '3vh' }}>
-            <Typography sx={{ fontSize: large ? 'max(18px, 1.7vw)' : 'max(16px, 1.3vw)', color: palette.mint, fontWeight: 600 }}>{item.author}</Typography>
+            <Typography sx={{ fontSize: large ? 'max(18px, 1.7vw)' : 'max(16px, 1.3vw)', color: palette.gold, fontWeight: 600 }}>{item.author}</Typography>
             <Typography sx={{ fontSize: 'max(12px, 0.95vw)', color: palette.textMuted }}>{formatTime(item.approved_at)}</Typography>
           </Stack>
         </Box>
@@ -283,7 +283,7 @@ function FirstBurst() {
       {[0, 1, 2].map((i) => (
         <Box key={i} sx={{
           position: 'absolute', left: '10%', top: '50%', width: '20vw', height: '20vw', ml: '-10vw', mt: '-10vw', borderRadius: '50%',
-          border: `2px solid ${palette.mint}`, opacity: 0,
+          border: `2px solid ${palette.gold}`, opacity: 0,
           animation: `burst 2.4s ${0.3 + i * 0.35}s cubic-bezier(0,0,0.2,1) both`,
           '@keyframes burst': { '0%': { transform: 'scale(0.2)', opacity: 0.6 }, '100%': { transform: 'scale(3)', opacity: 0 } },
         }} />
@@ -345,7 +345,7 @@ function RotatingGrid({ items, freshIds }) {
         <Stack direction="row" spacing="0.5vw" sx={{ justifyContent: 'center' }} aria-hidden>
           {Array.from({ length: pages }).map((_, i) => (
             <Box key={i} sx={{ width: i === current ? '2vw' : '0.6vw', height: '0.6vh', minHeight: 4, borderRadius: 99,
-              backgroundColor: i === current ? palette.mint : palette.track, transition: 'width 400ms, background-color 400ms' }} />
+              backgroundColor: i === current ? palette.gold : palette.track, transition: 'width 400ms, background-color 400ms' }} />
           ))}
         </Stack>
       )}
@@ -357,7 +357,7 @@ function WallCard({ item, fresh, row = false }) {
   return (
     <Box component="article" sx={{
       width: '100%', p: row ? '2.4vh 2vw' : '2.6vh 1.4vw', borderRadius: '1vw', backgroundColor: 'rgba(19,23,24,0.9)',
-      border: `1px solid ${fresh ? 'rgba(94,220,151,0.45)' : palette.border}`, transition: 'border-color 2s',
+      border: `1px solid ${fresh ? 'rgba(232,197,131,0.45)' : palette.border}`, transition: 'border-color 2s',
       display: 'flex', flexDirection: row ? 'row' : 'column', gap: row ? '2vw' : 0, alignItems: row ? 'baseline' : 'stretch',
       minHeight: 0, overflow: 'hidden',
     }}>
@@ -368,7 +368,7 @@ function WallCard({ item, fresh, row = false }) {
       </Typography>
       <Stack direction={row ? 'column' : 'row'} spacing="0.6vw"
         sx={{ alignItems: row ? 'flex-end' : 'baseline', justifyContent: 'space-between', mt: row ? 0 : '1.6vh', flexShrink: 0, maxWidth: row ? '30%' : 'none' }}>
-        <Typography noWrap sx={{ fontSize: 'max(13px, 0.95vw)', color: palette.mint, fontWeight: 500, maxWidth: '100%' }}>{item.author}</Typography>
+        <Typography noWrap sx={{ fontSize: 'max(13px, 0.95vw)', color: palette.gold, fontWeight: 500, maxWidth: '100%' }}>{item.author}</Typography>
         <Typography sx={{ fontSize: 'max(11px, 0.8vw)', color: palette.textMuted, flexShrink: 0 }}>
           {fresh ? 'Nuevo · ' : ''}{formatTime(item.approved_at)}
         </Typography>

@@ -3,8 +3,8 @@ import { Box, Stack, Typography } from '@mui/material';
 import { AnimatePresence, motion as m, useReducedMotion } from 'motion/react';
 
 import AnimatedNumber from '../../../components/motion/AnimatedNumber';
-import { fonts, palette } from '../../../theme/tokens';
-import { CUBE_DEFAULTS, sceneMaterial, START_SEQUENCE_MS } from '../challenge3d/config';
+import { fonts, hexAlpha, palette } from '../../../theme/tokens';
+import { CUBE_DEFAULTS, PRESETS, sceneMaterial, START_SEQUENCE_MS } from '../challenge3d/config';
 import { hasWebGL, initialQuality } from '../challenge3d/quality';
 import { activeStep, deriveChallengeState } from '../challenge3d/stateMachine';
 
@@ -16,6 +16,17 @@ const ChallengeCanvas = lazy(() => import('../challenge3d/ChallengeCanvas'));
 // Laboratorio visual: solo existe en desarrollo. En el build de producción esta rama se elimina.
 const LabPanel = import.meta.env.DEV ? lazy(() => import('../challenge3d/LabPanel')) : null;
 const LAB = Boolean(LabPanel) && new URLSearchParams(window.location.search).has('lab');
+// Tono alternativo del brillo por URL (?tono=verde | ?tono=menta; sin parámetro, el dorado
+// institucional). Funciona también en producción, para comparar en la pantalla real.
+const TONES = { verde: 'Institucional verde', menta: 'Menta (anterior)' };
+const TONE = TONES[new URLSearchParams(window.location.search).get('tono')];
+const BASE_CONFIG = TONE ? { ...CUBE_DEFAULTS, ...PRESETS[TONE] } : CUBE_DEFAULTS;
+// Los acentos de la pantalla (textos, pasos, halos) siguen el mismo tono que el brillo del cubo.
+const ACCENT = TONE ? PRESETS[TONE].accentColor : palette.gold;
+const accentA = (alpha) => hexAlpha(ACCENT, alpha);
+// Resplandores de fondo. Un tono claro muy transparente sobre fondo oscuro se lee turbio (el dorado
+// se vuelve café): salvo con el menta anterior, van a la mitad de opacidad.
+const glowA = (alpha) => hexAlpha(ACCENT, TONE === TONES.menta ? alpha : alpha * 0.5);
 
 /**
  * Pantalla del Beyond Challenge (M03), pensada como instalación y no como página.
@@ -71,7 +82,7 @@ export default function SceneView({ state, clockOffset, offline = false }) {
           exit={{ opacity: 0, transition: { duration: 0.6, ease: EASE } }}>
           {phase === 'idle' && <Ambient withParticles={!webgl} />}
           {phase.startsWith('scene') && <SceneBackdrop config={current.scene.config || {}} fallback={!webgl} />}
-          {phase === 'outro' && <Box sx={{ position: 'absolute', inset: 0, background: `radial-gradient(50vw 50vh at 50% 40%, ${palette.mintSoft}, transparent 70%)` }} />}
+          {phase === 'outro' && <Box sx={{ position: 'absolute', inset: 0, background: `radial-gradient(50vw 50vh at 50% 40%, ${glowA(0.12)}, transparent 70%)` }} />}
         </m.div>
       </AnimatePresence>
 
@@ -149,12 +160,12 @@ function useAnchor(phase) {
 
 /** Estado del laboratorio de desarrollo; fuera de él, valores neutros. */
 function useLab() {
-  const [config, setConfig] = useState(CUBE_DEFAULTS);
+  const [config, setConfig] = useState(BASE_CONFIG);
   const [forced, setForced] = useState(null);
   const [material, setMaterial] = useState(null);
   return LAB
     ? { config, setConfig, forced, setForced, material, setMaterial }
-    : { config: CUBE_DEFAULTS, forced: null, material: null };
+    : { config: BASE_CONFIG, forced: null, material: null };
 }
 
 // ─── Espera ─────────────────────────────────────────────────────────────────────────────────
@@ -175,7 +186,7 @@ function Idle({ played, stateKey, fallback, anchorRef }) {
       '@media (orientation: portrait)': { gridTemplateColumns: '1fr', gridTemplateRows: 'auto 1fr auto', textAlign: 'center', p: '6vh 6vw' },
     }}>
       <Box sx={{ zIndex: 1 }}>
-        <Typography sx={{ fontSize: 'max(14px, min(1.05vw, 1.87vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint,
+        <Typography sx={{ fontSize: 'max(14px, min(1.05vw, 1.87vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: ACCENT,
           '@media (orientation: portrait)': { fontSize: 'min(2.2vw, 3.91vh)' } }}>
           Beyond 2027 · Rennueva
         </Typography>
@@ -251,18 +262,18 @@ function Step({ step, index, state }) {
       style={{ transformOrigin: 'left center' }}>
       <Box aria-hidden sx={{
         position: 'relative', width: 'max(52px, min(4.4vw, 7.82vh))', height: 'max(52px, min(4.4vw, 7.82vh))', borderRadius: 'min(1.1vw, 1.96vh)', flexShrink: 0, display: 'grid', placeItems: 'center',
-        border: `1px solid ${activeNow ? palette.mint : 'rgba(94,220,151,0.35)'}`,
-        backgroundColor: activeNow ? 'rgba(94,220,151,0.16)' : 'rgba(94,220,151,0.07)', color: palette.mint,
+        border: `1px solid ${activeNow ? ACCENT : accentA(0.35)}`,
+        backgroundColor: activeNow ? accentA(0.16) : accentA(0.07), color: ACCENT,
         transition: 'background-color 400ms, border-color 400ms',
         '& svg': { width: '55%', height: '55%' },
-        ...(activeNow && { '&::after': { content: '""', position: 'absolute', inset: -1, borderRadius: 'inherit', border: `1px solid ${palette.mint}`,
+        ...(activeNow && { '&::after': { content: '""', position: 'absolute', inset: -1, borderRadius: 'inherit', border: `1px solid ${ACCENT}`,
           animation: 'stepPulse 1.8s ease-out infinite', '@keyframes stepPulse': { from: { transform: 'scale(1)', opacity: 0.7 }, to: { transform: 'scale(1.35)', opacity: 0 } } } }),
       }}>
         {done ? <CheckGlyph /> : step.icon}
       </Box>
       <Box sx={{ textAlign: 'left' }}>
         <Typography sx={{ fontSize: 'max(20px, min(1.85vw, 3.29vh))', fontWeight: 600, lineHeight: 1.15 }}>
-          <Box component="span" sx={{ color: palette.mint, fontVariantNumeric: 'tabular-nums', mr: '0.8vw', fontWeight: 500 }}>{step.n}</Box>
+          <Box component="span" sx={{ color: ACCENT, fontVariantNumeric: 'tabular-nums', mr: '0.8vw', fontWeight: 500 }}>{step.n}</Box>
           {step.title}
         </Typography>
         <Typography sx={{ fontSize: 'max(14px, min(1.15vw, 2.04vh))', color: palette.textMuted, mt: '0.4vh' }}>{step.detail}</Typography>
@@ -286,7 +297,7 @@ function SceneBackdrop({ config, fallback }) {
       <Box sx={{ position: 'absolute', inset: 0,
         background: showVideo
           ? 'linear-gradient(90deg, rgba(11,13,13,.95) 0%, rgba(11,13,13,.65) 50%, rgba(11,13,13,.35) 100%)'
-          : `radial-gradient(60vw 70vh at 74% 48%, ${palette.mintSoft}, transparent 70%)` }} />
+          : `radial-gradient(60vw 70vh at 74% 48%, ${glowA(0.12)}, transparent 70%)` }} />
       {fallback && !showVideo && <Materials />}
     </Box>
   );
@@ -306,7 +317,7 @@ function Playing({ current, now, stateKey }) {
       <Stack sx={{ justifyContent: 'space-between', position: 'relative', height: '100%', p: '6vh 6vw' }}>
         <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <Box>
-            <Typography sx={{ fontSize: 'max(13px, min(1vw, 1.78vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
+            <Typography sx={{ fontSize: 'max(13px, min(1vw, 1.78vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: ACCENT }}>
               Beyond Challenge
             </Typography>
             {/* Las instrucciones se reducen a un rastro: los dos primeros pasos ya ocurrieron. */}
@@ -321,7 +332,7 @@ function Playing({ current, now, stateKey }) {
           sx={{ maxWidth: '50vw', '@media (orientation: portrait)': { maxWidth: 'none', mt: '42vh' } }}
           variants={{ show: { transition: { staggerChildren: 0.5, delayChildren: intro ? START_SEQUENCE_MS / 1000 + 0.2 : 0.3 } } }}>
           <m.div variants={reveal}>
-            <Typography sx={{ fontSize: 'max(16px, min(1.25vw, 2.22vh))', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint }}>
+            <Typography sx={{ fontSize: 'max(16px, min(1.25vw, 2.22vh))', letterSpacing: '0.3em', textTransform: 'uppercase', color: ACCENT }}>
               {scene.name}
             </Typography>
           </m.div>
@@ -352,7 +363,7 @@ function Playing({ current, now, stateKey }) {
         </Stack>
       </Stack>
       <Box sx={{ position: 'absolute', left: 0, bottom: 0, height: '0.8vh', width: '100%', transformOrigin: 'left',
-        transform: `scaleX(${progress})`, backgroundColor: palette.mint, transition: 'transform 250ms linear' }} />
+        transform: `scaleX(${progress})`, backgroundColor: ACCENT, transition: 'transform 250ms linear' }} />
     </Box>
   );
 }
@@ -363,7 +374,7 @@ function StepTrail() {
       {STEPS.map((step, i) => (
         <Stack key={step.n} component={m.div} direction="row" spacing="0.4vw" sx={{ alignItems: 'center' }}
           initial={{ opacity: 0, y: -6 }} animate={{ opacity: i < 2 ? 0.6 : 1, y: 0 }} transition={{ delay: 0.2 + i * 0.12, duration: 0.5 }}>
-          <Box aria-hidden sx={{ width: 'max(16px, 1.1vw)', height: 'max(16px, 1.1vw)', color: palette.mint, '& svg': { width: '100%', height: '100%' } }}>
+          <Box aria-hidden sx={{ width: 'max(16px, 1.1vw)', height: 'max(16px, 1.1vw)', color: ACCENT, '& svg': { width: '100%', height: '100%' } }}>
             {i < 2 ? <CheckGlyph /> : step.icon}
           </Box>
           <Typography sx={{ fontSize: 'max(12px, min(0.85vw, 1.51vh))', color: i < 2 ? palette.textMuted : palette.text }}>{step.title}</Typography>
@@ -385,14 +396,14 @@ function Outro({ player, fallback }) {
       {fallback && (
         <Box aria-hidden sx={{ position: 'relative', width: 'max(84px, 7vw)', height: 'max(84px, 7vw)', mb: '4vh' }}>
           <Box component="svg" viewBox="0 0 100 100" sx={{ width: '100%', height: '100%' }}>
-            <m.circle cx="50" cy="50" r="44" fill="none" stroke={palette.mint} strokeWidth="4"
+            <m.circle cx="50" cy="50" r="44" fill="none" stroke={ACCENT} strokeWidth="4"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, ease: EASE }} />
-            <m.path d="M 31 52 L 45 65 L 70 38" fill="none" stroke={palette.mint} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
+            <m.path d="M 31 52 L 45 65 L 70 38" fill="none" stroke={ACCENT} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.45, delay: 0.55, ease: EASE }} />
           </Box>
         </Box>
       )}
-      <Typography sx={{ fontSize: 'max(14px, min(1.2vw, 2.13vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: palette.mint }}>
+      <Typography sx={{ fontSize: 'max(14px, min(1.2vw, 2.13vh))', letterSpacing: '0.42em', textTransform: 'uppercase', color: ACCENT }}>
         Reto completado
       </Typography>
       <Typography sx={{ fontSize: 'min(5.4vw, 9.6vh)', fontWeight: 800, lineHeight: 1.02, mt: '2vh', letterSpacing: '-0.035em',
@@ -427,7 +438,7 @@ function Ambient({ withParticles = true }) {
   return (
     <Box aria-hidden sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       <Box sx={{ position: 'absolute', width: '70vw', height: '70vw', left: '-15vw', top: '-30vw', borderRadius: '50%',
-        background: 'radial-gradient(closest-side, rgba(94,220,151,0.14), transparent)',
+        background: `radial-gradient(closest-side, ${glowA(0.14)}, transparent)`,
         animation: 'driftA 60s ease-in-out infinite alternate',
         '@keyframes driftA': { to: { transform: 'translate(12vw, 10vh) scale(1.1)' } } }} />
       <Box sx={{ position: 'absolute', width: '60vw', height: '60vw', right: '-20vw', bottom: '-30vw', borderRadius: '50%',
@@ -446,7 +457,7 @@ function Ambient({ withParticles = true }) {
 function Particles() {
   const items = Array.from({ length: 14 }, (_, i) => ({
     left: `${(i * 37) % 100}%`, size: 0.25 + ((i * 7) % 5) * 0.08, delay: -(i * 3.7), duration: 26 + ((i * 11) % 14),
-    color: [palette.mint, palette.blue, palette.yellow][i % 3],
+    color: [ACCENT, palette.blue, palette.yellow][i % 3],
   }));
   return items.map((p) => (
     <Box key={p.left + p.delay} sx={{
@@ -468,22 +479,22 @@ function CubeBeacon() {
       '@media (orientation: portrait)': { maxWidth: '62vw' } }}>
       {[0, 1, 2, 3].map((i) => (
         <Box key={i} sx={{
-          position: 'absolute', inset: '22%', borderRadius: '50%', border: `1.5px solid ${palette.mint}`, opacity: 0,
+          position: 'absolute', inset: '22%', borderRadius: '50%', border: `1.5px solid ${ACCENT}`, opacity: 0,
           animation: `wave 3.6s ${i * 0.9}s cubic-bezier(0,0,0.2,1) infinite`,
           '@keyframes wave': { '0%': { transform: 'scale(0.55)', opacity: 0.55 }, '100%': { transform: 'scale(1.55)', opacity: 0 } },
         }} />
       ))}
-      <Box sx={{ position: 'absolute', inset: '30%', borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(94,220,151,0.22), transparent)' }} />
+      <Box sx={{ position: 'absolute', inset: '30%', borderRadius: '50%', background: `radial-gradient(closest-side, ${glowA(0.22)}, transparent)` }} />
       <Box component="svg" viewBox="0 0 200 200" sx={{ width: '46%', position: 'relative',
         animation: 'float 6s ease-in-out infinite alternate', '@keyframes float': { to: { transform: 'translateY(-3%)' } },
         filter: 'drop-shadow(0 2vw 3vw rgba(0,0,0,.5))' }}>
         {/* Cubo isométrico: tres caras con el tono de la marca. */}
-        <polygon points="100,18 172,58 100,98 28,58" fill="#1E3A2C" stroke={palette.mint} strokeWidth="2" strokeLinejoin="round" />
-        <polygon points="28,58 100,98 100,182 28,142" fill="#142219" stroke={palette.mint} strokeWidth="2" strokeLinejoin="round" />
-        <polygon points="172,58 100,98 100,182 172,142" fill="#0F1A14" stroke={palette.mint} strokeWidth="2" strokeLinejoin="round" />
-        <text x="100" y="64" textAnchor="middle" fill={palette.mint} fontSize="20" fontWeight="800" fontFamily={fonts.body}
+        <polygon points="100,18 172,58 100,98 28,58" fill="#3A3020" stroke={ACCENT} strokeWidth="2" strokeLinejoin="round" />
+        <polygon points="28,58 100,98 100,182 28,142" fill="#241E14" stroke={ACCENT} strokeWidth="2" strokeLinejoin="round" />
+        <polygon points="172,58 100,98 100,182 172,142" fill="#17130D" stroke={ACCENT} strokeWidth="2" strokeLinejoin="round" />
+        <text x="100" y="64" textAnchor="middle" fill={ACCENT} fontSize="20" fontWeight="800" fontFamily={fonts.body}
           transform="matrix(1 0.0 0 1 0 0)">B27</text>
-        <g stroke={palette.mint} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.9">
+        <g stroke={ACCENT} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.9">
           <path d="M 120 120 q 10 10 0 20" />
           <path d="M 130 112 q 18 18 0 36" />
         </g>
@@ -499,7 +510,7 @@ function Countdown({ remaining, progress }) {
     <Box sx={{ position: 'relative', width: 'max(96px, 8vw)', height: 'max(96px, 8vw)' }} role="timer" aria-label={`${remaining} segundos`}>
       <Box component="svg" viewBox="0 0 100 100" sx={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
         <circle cx="50" cy="50" r={r} fill="none" stroke={palette.track} strokeWidth="4" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke={remaining <= 5 ? palette.yellow : palette.mint} strokeWidth="4" strokeLinecap="round"
+        <circle cx="50" cy="50" r={r} fill="none" stroke={remaining <= 5 ? palette.yellow : ACCENT} strokeWidth="4" strokeLinecap="round"
           strokeDasharray={circumference} strokeDashoffset={circumference * progress} style={{ transition: 'stroke-dashoffset 250ms linear, stroke 300ms' }} />
       </Box>
       <Typography sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 'max(30px, min(2.8vw, 4.98vh))',
@@ -513,7 +524,7 @@ function Countdown({ remaining, progress }) {
 /** Fondo cuando la escena no tiene video: formas que flotan como materiales reciclados. */
 function Materials() {
   const shapes = [
-    { left: '66%', top: '16%', size: 16, color: palette.mint, delay: 0 },
+    { left: '66%', top: '16%', size: 16, color: ACCENT, delay: 0 },
     { left: '82%', top: '52%', size: 10, color: palette.yellow, delay: 1.2 },
     { left: '60%', top: '62%', size: 7, color: palette.blue, delay: 2.1 },
     { left: '88%', top: '20%', size: 5, color: palette.orange, delay: 0.6 },

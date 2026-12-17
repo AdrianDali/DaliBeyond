@@ -69,7 +69,7 @@ export default function InterestPage() {
     return (
       <GuestLayout back="/b27">
         <Stack spacing={3} sx={{ alignItems: 'center', textAlign: 'center', pt: 8 }}>
-          <CheckCircleRoundedIcon sx={{ fontSize: 72, color: palette.mint }} />
+          <CheckCircleRoundedIcon sx={{ fontSize: 72, color: palette.green }} />
           <Typography variant="h4" component="h1">¡Gracias, {me.participant.first_name}!</Typography>
           <Typography color="text.secondary" sx={{ maxWidth: 360 }}>
             Recibimos tu solicitud. Un especialista de Rennueva te contactará para dar seguimiento.

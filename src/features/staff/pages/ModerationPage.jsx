@@ -121,7 +121,7 @@ export default function ModerationPage() {
       toast.error((t) => (
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           <span>{err.message || 'No se pudo aprobar.'}</span>
-          <Button size="small" onClick={() => { toast.dismiss(t.id); approve(item); }} sx={{ color: palette.mint, minHeight: 28 }}>
+          <Button size="small" onClick={() => { toast.dismiss(t.id); approve(item); }} sx={{ color: palette.gold, minHeight: 28 }}>
             Reintentar
           </Button>
         </Stack>
@@ -155,7 +155,7 @@ export default function ModerationPage() {
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
         <span>{item.status === 'APPROVED' ? 'Retirado del muro' : 'Compromiso rechazado'}</span>
         <Button size="small" onClick={() => { undo(item.id); toast.dismiss(t.id); }}
-          sx={{ color: palette.mint, minHeight: 28 }}>
+          sx={{ color: palette.gold, minHeight: 28 }}>
           Deshacer
         </Button>
       </Stack>
@@ -313,7 +313,7 @@ function Actions({ item, approve, reject, withdraw, preview, busy, resolved, str
   const sx = stretch ? { flex: 1 } : {};
   if (done === 'APPROVED') {
     return (
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0, minHeight: 32, color: palette.mint }} role="status">
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0, minHeight: 32, color: palette.green }} role="status">
         <m.span initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.indicator} style={{ display: 'flex' }}>
           <CheckRoundedIcon fontSize="small" />
         </m.span>
@@ -368,13 +368,13 @@ function Meta({ item }) {
 function PublicAs({ item }) {
   return (
     <Typography variant="caption" sx={{ color: palette.textMuted }}>
-      En el muro: <Box component="span" sx={{ color: palette.mint, fontWeight: 500 }}>{item.author}</Box>
+      En el muro: <Box component="span" sx={{ color: palette.green, fontWeight: 500 }}>{item.author}</Box>
       {' '}({DISPLAY_MODE[item.display_mode]?.toLowerCase()})
     </Typography>
   );
 }
 
-const approvedTint = { backgroundColor: tones.success.bg, boxShadow: `inset 3px 0 0 ${palette.mint}` };
+const approvedTint = { backgroundColor: tones.success.bg, boxShadow: `inset 3px 0 0 ${palette.green}` };
 
 /** Al salir, la fila se desliza y colapsa su alto: las de abajo suben sin saltar. */
 const rowMotion = {
@@ -446,15 +446,15 @@ function WallPreview({ item, onClose }) {
       <DialogTitle id="wall-preview-title">Vista previa en el muro</DialogTitle>
       {item && (
         <DialogContent>
-          <Box sx={{ p: 3, borderRadius: `${radius.xl}px`, border: '1px solid rgba(94,220,151,0.35)',
+          <Box sx={{ p: 3, borderRadius: `${radius.xl}px`, border: '1px solid rgba(232,197,131,0.35)',
             background: `linear-gradient(135deg, ${palette.surfaceSelected}, ${palette.bg})` }}>
-            <Typography sx={{ fontSize: '0.6875rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.mint, mb: 1.5 }}>
+            <Typography sx={{ fontSize: '0.6875rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: palette.gold, mb: 1.5 }}>
               Nuevo compromiso
             </Typography>
             <Typography component="blockquote" sx={{ m: 0, fontSize: '1.375rem', lineHeight: 1.3, fontWeight: 500, overflowWrap: 'anywhere' }}>
               “{item.body}”
             </Typography>
-            <Typography sx={{ mt: 2, color: palette.mint, fontWeight: 600 }}>{item.author}</Typography>
+            <Typography sx={{ mt: 2, color: palette.gold, fontWeight: 600 }}>{item.author}</Typography>
           </Box>
           <Typography variant="caption" component="p" sx={{ color: palette.textMuted, mt: 1.5 }}>
             Se publica {DISPLAY_MODE[item.display_mode]?.toLowerCase() || 'como lo eligió el invitado'}, según lo que eligió al enviarlo.

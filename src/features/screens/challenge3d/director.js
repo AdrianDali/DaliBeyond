@@ -195,8 +195,8 @@ export class ChallengeDirector {
     const custom = tgt.material === 'b27';
     const k = 1 - Math.exp(-speed * dt);
     this.color.lerp(tmpColor.set(custom ? config.color : preset.color), k);
-    this.edgeColor.lerp(tmpEdge.set(custom ? config.accentColor : preset.edge), k);
-    this.coreColor.lerp(tmpColor.set(custom ? config.coreColorB : preset.edge), k);
+    this.edgeColor.lerp(tmpEdge.set(custom ? config.accentColor : preset.edge ?? config.accentColor), k);
+    this.coreColor.lerp(tmpColor.set(custom ? config.coreColorB : preset.edge ?? config.coreColorB), k);
     // El vidrio ahumado toma un poco del tono del acabado para que el cambio de material se lea.
     tmpColor.set(config.glassColor);
     if (!custom) tmpColor.lerp(tmpEdge.set(preset.color), 0.35);

@@ -169,7 +169,7 @@ function Palette({ onClose, modules }) {
                     alignItems: 'center', px: 1.5, minHeight: 44, borderRadius: `${radius.md}px`, cursor: 'pointer',
                     backgroundColor: selected ? palette.surfaceAlt : 'transparent', transition: transition(['background-color']),
                   }}>
-                  <Box aria-hidden sx={{ display: 'flex', color: item.accent || (selected ? palette.mint : palette.textMuted), '& svg': { fontSize: 18 } }}>
+                  <Box aria-hidden sx={{ display: 'flex', color: item.accent || (selected ? palette.gold : palette.textMuted), '& svg': { fontSize: 18 } }}>
                     {item.icon}
                   </Box>
                   <Box sx={{ flex: 1, minWidth: 0 }}>

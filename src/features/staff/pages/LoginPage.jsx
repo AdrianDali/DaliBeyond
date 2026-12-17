@@ -47,11 +47,11 @@ export default function LoginPage() {
 
   return (
     <Box component="main" sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', px: 2, py: 6, backgroundColor: palette.bg,
-      backgroundImage: `radial-gradient(48rem 24rem at 50% -8rem, ${palette.mintSoft}, transparent 70%)` }}>
+      backgroundImage: `radial-gradient(48rem 24rem at 50% -8rem, ${palette.goldGlow}, transparent 70%)` }}>
       <Box sx={{ width: '100%', maxWidth: 400 }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 4 }}>
           <Box aria-hidden sx={{ width: 36, height: 36, borderRadius: `${radius.md}px`, display: 'grid', placeItems: 'center',
-            backgroundColor: palette.mint, color: palette.ink, fontWeight: 800, fontSize: '0.85rem', letterSpacing: '-0.04em' }}>
+            backgroundColor: palette.gold, color: palette.ink, fontWeight: 800, fontSize: '0.85rem', letterSpacing: '-0.04em' }}>
             B27
           </Box>
           <Box>

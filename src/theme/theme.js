@@ -5,9 +5,9 @@ import { focusRing, fonts, motion, palette, radius, transition, type } from './t
 const theme = createTheme({
   palette: {
     mode: 'dark',
-    primary: { main: palette.mint, contrastText: palette.ink },
+    primary: { main: palette.gold, contrastText: palette.ink },
     secondary: { main: palette.yellow, contrastText: palette.ink },
-    success: { main: palette.mint, contrastText: palette.ink },
+    success: { main: palette.green, contrastText: palette.ink },
     warning: { main: palette.yellow, contrastText: palette.ink },
     error: { main: palette.red, contrastText: palette.ink },
     info: { main: palette.blue, contrastText: palette.ink },
@@ -16,8 +16,8 @@ const theme = createTheme({
     divider: palette.border,
     action: {
       hover: 'rgba(255, 255, 255, 0.04)',
-      selected: alpha(palette.mint, 0.1),
-      focus: alpha(palette.mint, 0.16),
+      selected: alpha(palette.gold, 0.1),
+      focus: alpha(palette.gold, 0.16),
     },
   },
   shape: { borderRadius: radius.md },
@@ -50,7 +50,7 @@ const theme = createTheme({
           WebkitFontSmoothing: 'antialiased',
           MozOsxFontSmoothing: 'grayscale',
         },
-        '::selection': { backgroundColor: alpha(palette.mint, 0.35) },
+        '::selection': { backgroundColor: alpha(palette.gold, 0.35) },
         // Foco visible solo con teclado, igual en todos los controles.
         ':focus-visible': focusRing,
         // Barras de desplazamiento discretas en el tema oscuro.
@@ -178,7 +178,7 @@ const theme = createTheme({
     MuiTabs: {
       styleOverrides: {
         root: { minHeight: 40 },
-        indicator: { backgroundColor: palette.mint, height: 2 },
+        indicator: { backgroundColor: palette.gold, height: 2 },
       },
     },
     MuiTab: {

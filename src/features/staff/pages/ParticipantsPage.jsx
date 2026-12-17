@@ -199,7 +199,7 @@ export default function ParticipantsPage() {
                   <m.div key={chip.key} layout variants={variants.pop} initial="hidden" animate="show" exit="exit">
                     <Chip size="small" label={chip.label} onDelete={chip.clear}
                       aria-label={`Filtro ${chip.label}. Pulsa Suprimir o la equis para quitarlo`}
-                      sx={{ backgroundColor: palette.surfaceSelected, border: '1px solid rgba(94,220,151,0.3)', color: palette.text }} />
+                      sx={{ backgroundColor: palette.surfaceSelected, border: '1px solid rgba(232,197,131,0.3)', color: palette.text }} />
                   </m.div>
                 ))}
               </AnimatePresence>

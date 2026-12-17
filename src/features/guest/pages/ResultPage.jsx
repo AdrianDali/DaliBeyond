@@ -49,7 +49,7 @@ export default function ResultPage() {
       <PulseFrame
         header={(
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-            <Overline color={palette.mint} sx={{ letterSpacing: '0.32em' }}>Beyond / B27</Overline>
+            <Overline color={palette.gold} sx={{ letterSpacing: '0.32em' }}>Beyond / B27</Overline>
             {result.cube_code && (
               <Typography variant="caption" sx={{ color: palette.textSecondary, letterSpacing: '0.04em' }}>
                 CUBE ID · {result.cube_code}
@@ -110,7 +110,7 @@ export default function ResultPage() {
       </PulseFrame>
 
       {nextPending && (
-        <Panel sx={{ mt: 2.5 }} title="Siguiente diagnóstico" titleColor={palette.mint}>
+        <Panel sx={{ mt: 2.5 }} title="Siguiente diagnóstico" titleColor={palette.gold}>
           <Typography fontWeight={500}>{shortTitle(nextPending.title)}</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{nextPending.subtitle}</Typography>
           <Button variant="ghost" fullWidth component={RouterLink} to={`/b27/pulse/${nextPending.slug}`} sx={{ mt: 2 }}>

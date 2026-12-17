@@ -62,7 +62,7 @@ export default function PulsePage() {
           <Typography fontWeight={700} sx={{ textTransform: 'uppercase', fontSize: '1.1rem' }}>
             {done ? 'Diagnóstico listo' : started ? `Llevas ${q.answered} de ${q.total}` : `Responde las ${q.total} preguntas`}
           </Typography>
-          <ScoreBar value={done ? 100 : (q.answered / q.total) * 100} color={palette.mint} height={6}
+          <ScoreBar value={done ? 100 : (q.answered / q.total) * 100} color={palette.gold} height={6}
             sx={{ my: 2.5, mx: { xs: 0, sm: 2 } }} />
           <Typography variant="body2" color="text.secondary">
             {done

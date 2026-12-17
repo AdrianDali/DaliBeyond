@@ -8,6 +8,10 @@
  * - QUALITY: perfiles de calidad según la capacidad del equipo.
  */
 
+/** Colores institucionales de Rennueva (15/12/2026): dorado de identidad y verde institucional. */
+export const GOLD = '#E8C583';
+export const LIME = '#93C92A';
+/** Verde menta de la identidad anterior (solo como preset de referencia). */
 export const MINT = '#5EDC97';
 
 export const CUBE_DEFAULTS = {
@@ -25,11 +29,13 @@ export const CUBE_DEFAULTS = {
   roughness: 0.5,
   metalness: 0.6,
   clearcoat: 0.25,
-  frameColor: '#3b4644', // rieles y esquinas: metal anodizado
+  // El dorado atenuado se vuelve café: vidrio y rieles neutros (un tinte verde lo vería oliva),
+  // fondo del plasma casi negro y luz del fondo moderada para no teñir la escena de sepia.
+  frameColor: '#46433d', // rieles y esquinas: metal anodizado
   frameMetalness: 0.9,
-  glassColor: '#0c1915', // ventanas: vidrio ahumado
+  glassColor: '#0f0e0c', // ventanas: vidrio ahumado
   glassOpacity: 0.55,
-  accentColor: '#5EDC97', // tiras y grabados (verde Rennueva)
+  accentColor: GOLD, // tiras y grabados (dorado Rennueva)
   envReflections: 0.7, // intensidad de reflejos del entorno
   emissive: 1, // multiplicador de emisión de bordes y grabados
   opacity: 1,
@@ -40,9 +46,9 @@ export const CUBE_DEFAULTS = {
   dissolve: 0, // cubo → partículas
   deform: 0, // torsión geométrica 0–1
   // Núcleo energético
-  coreColorA: '#04140c', // tono profundo del plasma
-  coreColorB: '#5EDC97', // tono brillante y fresnel
-  coreIntensity: 1,
+  coreColorA: '#060402', // tono profundo del plasma
+  coreColorB: GOLD, // tono brillante y fresnel
+  coreIntensity: 1.25,
   coreScale: 1,
   gyroSpeed: 1,
   // Sistema orbital
@@ -62,7 +68,7 @@ export const CUBE_DEFAULTS = {
   // Partículas, halo y entorno
   particles: 1, // multiplicador de densidad del perfil de calidad
   glow: 1, // intensidad del halo (sustituye al bloom)
-  envGlow: 1, // luz localizada del fondo
+  envGlow: 0.55, // luz localizada del fondo
   envDots: 1, // campo geométrico del fondo
   vignette: 0.35,
   // Tiempo
@@ -83,21 +89,28 @@ export const PRESETS = {
   Wireframe: { wire: 0.9, opacity: 0.25, glassOpacity: 0.15, coreIntensity: 0.8 },
   Exploded: { explode: 0.6, reveal: 0.4, coreIntensity: 1.2, shots: 0.4 },
   Particle: { dissolve: 0.9, particles: 1.6, coreIntensity: 1.3, orbitOpacity: 0.5 },
+  // Alternativas de color del brillo (?tono=verde | ?tono=menta en la pantalla).
+  'Institucional verde': { accentColor: LIME, coreColorB: LIME, coreColorA: '#050a02', coreIntensity: 1, envGlow: 0.8 },
+  'Menta (anterior)': {
+    accentColor: MINT, coreColorB: MINT, coreColorA: '#04140c', coreIntensity: 1,
+    glassColor: '#0c1915', frameColor: '#3b4644', envGlow: 1,
+  },
 };
 
 /**
- * Acabados disponibles. `edge` es el color de los bordes y grabados luminosos.
+ * Acabados disponibles. `edge` es el color de los bordes y grabados luminosos; si es null, el
+ * acabado usa el acento de identidad configurado (accentColor / coreColorB).
  * Para que una escena use un material, configura `material` en el JSON de la escena en Admin
  * (p. ej. {"material": "pet"}). Si no lo tiene, se deduce del código de la escena (challenge-pet →
  * pet). Es solo una elección visual: no se muestra ningún dato asociado al material.
  */
 export const MATERIALS = {
-  b27: { label: 'B27 (identidad)', color: '#161d1f', roughness: 0.5, metalness: 0.6, transmission: 0, opacity: 1, edge: MINT, clearcoat: 0.25 },
+  b27: { label: 'B27 (identidad)', color: '#161d1f', roughness: 0.5, metalness: 0.6, transmission: 0, opacity: 1, edge: GOLD, clearcoat: 0.25 },
   pet: { label: 'PET', color: '#9fd8ff', roughness: 0.12, metalness: 0, transmission: 0.9, opacity: 1, edge: '#bfe7ff', clearcoat: 0.5, ior: 1.57, thickness: 0.6 },
   carton: { label: 'Cartón', color: '#a77b4f', roughness: 0.92, metalness: 0, transmission: 0, opacity: 1, edge: '#e8c79a', clearcoat: 0 },
   aluminio: { label: 'Aluminio', color: '#b9c0c6', roughness: 0.34, metalness: 1, transmission: 0, opacity: 1, edge: '#e6f2ee', clearcoat: 0.1 },
   vidrio: { label: 'Vidrio', color: '#d6f5ea', roughness: 0.06, metalness: 0, transmission: 1, opacity: 1, edge: '#c8fff0', clearcoat: 0.5, ior: 1.5, thickness: 1 },
-  reciclado: { label: 'Material reciclado', color: '#2a4b3a', roughness: 0.62, metalness: 0.2, transmission: 0, opacity: 1, edge: MINT, clearcoat: 0.4 },
+  reciclado: { label: 'Material reciclado', color: '#2a4b3a', roughness: 0.62, metalness: 0.2, transmission: 0, opacity: 1, edge: null, clearcoat: 0.4 },
   plastico: { label: 'Plástico recuperado', color: '#3d6f8f', roughness: 0.48, metalness: 0.05, transmission: 0.15, opacity: 1, edge: '#7fd0ff', clearcoat: 0.4 },
   electronicos: { label: 'Electrónicos', color: '#1b2a24', roughness: 0.35, metalness: 0.85, transmission: 0, opacity: 1, edge: '#ffcf5a', clearcoat: 0.5 },
 };

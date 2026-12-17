@@ -17,7 +17,7 @@ const MAX_LENGTH = 280;
 
 const STATUS_CHIP = {
   PENDING: { label: 'En revisión', color: palette.yellow },
-  APPROVED: { label: 'En el muro', color: palette.mint },
+  APPROVED: { label: 'En el muro', color: palette.green },
   REJECTED: { label: 'No publicado', color: palette.textMuted },
 };
 

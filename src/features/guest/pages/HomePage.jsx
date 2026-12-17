@@ -28,14 +28,14 @@ export default function HomePage() {
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mt: 2 }} useFlexGap>
             {participant.cube_code && (
               <Pill color={palette.text}>
-                <StatusDot color={palette.mint} size={7} sx={{ mr: 1 }} /> CUBE ID · {participant.cube_code}
+                <StatusDot color={palette.gold} size={7} sx={{ mr: 1 }} /> CUBE ID · {participant.cube_code}
               </Pill>
             )}
             <Pill>{event.name} · {formatDate(event.starts_at)}</Pill>
           </Stack>
         </Box>
 
-        <Panel title="B27 Pulse" titleColor={palette.mint}>
+        <Panel title="B27 Pulse" titleColor={palette.gold}>
           <Typography color="text.secondary" sx={{ mb: 2.5 }}>
             Una lectura rápida de preparación, control y cumplimiento empresarial.
           </Typography>
@@ -56,7 +56,7 @@ export default function HomePage() {
                 </Stack>
                 <ScoreBar
                   value={q.status === 'COMPLETED' ? q.score : (q.answered / q.total) * 100}
-                  color={q.status === 'COMPLETED' ? scoreColor(q.score) : palette.mint}
+                  color={q.status === 'COMPLETED' ? scoreColor(q.score) : palette.gold}
                   height={4} sx={{ mt: 1.25 }}
                 />
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>

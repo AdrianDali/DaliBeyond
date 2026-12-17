@@ -42,7 +42,7 @@ export function StatusDot({ color, size = 10, pulse = false, sx }) {
 }
 
 /** Barra horizontal de 0 a 100 (mapa de madurez, avance). */
-export function ScoreBar({ value = 0, color = palette.mint, height = 6, sx }) {
+export function ScoreBar({ value = 0, color = palette.gold, height = 6, sx }) {
   const pct = Math.max(0, Math.min(100, Number(value) || 0));
   return (
     <Box sx={{ height, borderRadius: height, backgroundColor: palette.track, overflow: 'hidden', ...sx }}>
@@ -75,7 +75,7 @@ export function Pill({ children, color = palette.textSecondary, sx }) {
 export function LoadingState({ label = 'Cargando…', minHeight = 240 }) {
   return (
     <Stack spacing={2} sx={{ alignItems: 'center', justifyContent: 'center', minHeight, color: palette.textSecondary }}>
-      <CircularProgress size={28} sx={{ color: palette.mint }} />
+      <CircularProgress size={28} sx={{ color: palette.gold }} />
       <Typography variant="body2">{label}</Typography>
     </Stack>
   );
@@ -97,7 +97,7 @@ export function ErrorState({ error, onRetry, title = 'No pudimos cargar esta inf
 /** Marca textual del evento. */
 export function BrandLine({ sx }) {
   return (
-    <Overline color={palette.mint} sx={{ letterSpacing: '0.42em', ...sx }}>
+    <Overline color={palette.gold} sx={{ letterSpacing: '0.42em', ...sx }}>
       Beyond 2027 · Rennueva
     </Overline>
   );

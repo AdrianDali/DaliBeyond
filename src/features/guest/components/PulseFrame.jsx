@@ -25,10 +25,10 @@ export function PulseFrame({ header, children, sx }) {
 export function QuestionnaireHeader({ title, progress }) {
   return (
     <>
-      <Overline color={palette.mint} sx={{ letterSpacing: '0.22em' }}>B27 · {title}</Overline>
+      <Overline color={palette.gold} sx={{ letterSpacing: '0.22em' }}>B27 · {title}</Overline>
       <Box sx={{ mt: 2, height: 6, borderRadius: 6, backgroundColor: palette.track, overflow: 'hidden' }}
         role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-        <Box sx={{ height: '100%', width: `${progress}%`, backgroundColor: palette.mint, borderRadius: 6,
+        <Box sx={{ height: '100%', width: `${progress}%`, backgroundColor: palette.gold, borderRadius: 6,
           transition: 'width 400ms ease' }} />
       </Box>
     </>
@@ -51,10 +51,10 @@ export function QuestionnaireTabs({ questionnaires, selected, onSelect }) {
               width: '100%', minHeight: 58, borderRadius: '16px', px: 2, fontSize: { xs: '1.05rem', sm: '1.15rem' },
               color: active ? palette.text : palette.textSecondary,
               backgroundColor: active ? palette.surfaceSelected : palette.surface,
-              border: `1.5px solid ${active ? palette.mint : palette.border}`,
+              border: `1.5px solid ${active ? palette.gold : palette.border}`,
               transition: 'all 160ms ease',
-              '&:hover': { borderColor: active ? palette.mint : palette.borderStrong },
-              '&.Mui-focusVisible': { outline: `2px solid ${palette.mint}`, outlineOffset: 2 },
+              '&:hover': { borderColor: active ? palette.gold : palette.borderStrong },
+              '&.Mui-focusVisible': { outline: `2px solid ${palette.gold}`, outlineOffset: 2 },
             }}
           >
             {pad2(q.order)} · {shortTitle(q.title)}

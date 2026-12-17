@@ -8,7 +8,7 @@ export const bandColor = (color) => bandColors[color] || palette.yellow;
 /** Color del puntaje cuando todavía no hay banda (p. ej. en el listado). Umbrales provisionales (R06). */
 export function scoreColor(score) {
   if (score === null || score === undefined) return palette.textSecondary;
-  if (score >= 75) return palette.mint;
+  if (score >= 75) return palette.green;
   if (score >= 60) return palette.yellow;
   if (score >= 50) return palette.orange;
   return palette.red;

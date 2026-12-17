@@ -14,7 +14,7 @@ export default function GuestLayout({ children, back, title }) {
     <Box
       sx={{
         minHeight: '100dvh',
-        background: `radial-gradient(120% 50% at 50% -10%, ${palette.mintSoft} 0%, transparent 60%), ${palette.bg}`,
+        background: `radial-gradient(120% 50% at 50% -10%, ${palette.goldGlow} 0%, transparent 60%), ${palette.bg}`,
       }}
     >
       <Box sx={{ maxWidth: 480, mx: 'auto', px: 2, pb: 'calc(32px + env(safe-area-inset-bottom))' }}>

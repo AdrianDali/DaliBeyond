@@ -197,7 +197,7 @@ function StationCard({ station, now, targeted, targetKey }) {
       {targeted && (
         <Box key={`t-${targetKey}`} aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', borderRadius: 'inherit',
           animation: `targetRing 2.2s ${motion.easingOut}`,
-          '@keyframes targetRing': { '0%, 40%': { boxShadow: `inset 0 0 0 2px ${palette.mint}` }, '100%': { boxShadow: 'inset 0 0 0 2px transparent' } } }} />
+          '@keyframes targetRing': { '0%, 40%': { boxShadow: `inset 0 0 0 2px ${palette.gold}` }, '100%': { boxShadow: 'inset 0 0 0 2px transparent' } } }} />
       )}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', position: 'relative' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>

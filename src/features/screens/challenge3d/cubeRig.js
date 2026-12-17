@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-import { MINT } from './config';
+import { GOLD } from './config';
 import { createEnergyCore } from './energyCore';
 import { createEnvironmentField } from './environmentField';
 import { createMaterials } from './materials';
@@ -168,9 +168,9 @@ export function createCubeRig(quality) {
   spin.add(body);
 
   const mats = createMaterials(quality, keep);
-  const edgeMat = keep(new THREE.LineBasicMaterial({ color: MINT, transparent: true, opacity: 0.3, toneMapped: false, depthWrite: false }));
-  const gridMat = keep(new THREE.LineBasicMaterial({ color: MINT, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
-  const innerMat = keep(new THREE.LineBasicMaterial({ color: MINT, transparent: true, opacity: 0.12, toneMapped: false, depthWrite: false }));
+  const edgeMat = keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.3, toneMapped: false, depthWrite: false }));
+  const gridMat = keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+  const innerMat = keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.12, toneMapped: false, depthWrite: false }));
 
   // ── Núcleo energético y su sistema interior ──
   const core = createEnergyCore(quality, keep);
@@ -178,7 +178,7 @@ export function createCubeRig(quality) {
   const coreParticles = named('CoreParticles', core.particles.points);
   const glowTexture = keep(createGlowTexture());
   const coreGlow = new THREE.Sprite(keep(new THREE.SpriteMaterial({
-    map: glowTexture, color: MINT, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    map: glowTexture, color: GOLD, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   })));
   coreGlow.scale.setScalar(1.7);
   core.group.name = 'EnergyCore';
@@ -210,7 +210,7 @@ export function createCubeRig(quality) {
     const glass = new THREE.Mesh(windowGeo, mats.glass);
     glass.position.z = -0.055;
     const decalMat = keep(new THREE.MeshBasicMaterial({
-      map: textures[i], color: MINT, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false,
+      map: textures[i], color: GOLD, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false,
       polygonOffset: true, polygonOffsetFactor: -2,
     }));
     const decal = new THREE.Mesh(decalGeo, decalMat);
@@ -225,9 +225,9 @@ export function createCubeRig(quality) {
   // ── Campo de líneas: aristas, retícula y escaneo ──
   const edges = new THREE.LineSegments(keep(new THREE.EdgesGeometry(keep(new THREE.BoxGeometry(2.006, 2.006, 2.006)))), edgeMat);
   const grid = new THREE.LineSegments(keep(gridGeometry(1.03, 6)), gridMat);
-  const scanLineMat = keep(new THREE.LineBasicMaterial({ color: MINT, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+  const scanLineMat = keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
   const scanPlaneMat = keep(new THREE.MeshBasicMaterial({
-    color: MINT, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    color: GOLD, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   }));
   const scanLine = new THREE.LineLoop(keep(new THREE.BufferGeometry().setFromPoints(
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => new THREE.Vector3(x * 1.1, 0, z * 1.1)),
@@ -246,17 +246,17 @@ export function createCubeRig(quality) {
   spin.add(particles.points);
 
   // ── Sistema orbital ──
-  const orbital = createOrbitalSystem(quality.key, keep, MINT);
+  const orbital = createOrbitalSystem(quality.key, keep, GOLD);
   orbital.group.name = 'OrbitalSystem';
   float.add(orbital.group);
 
   // ── Entorno reactivo, halo y onda ──
-  const env = createEnvironmentField(keep, MINT);
+  const env = createEnvironmentField(keep, GOLD);
   env.mesh.name = 'ReactiveEnvironment';
   root.add(env.mesh);
 
   const halo = new THREE.Sprite(keep(new THREE.SpriteMaterial({
-    map: glowTexture, color: MINT, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    map: glowTexture, color: GOLD, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   })));
   halo.scale.setScalar(7.5);
   halo.position.z = -1.6;
@@ -264,7 +264,7 @@ export function createCubeRig(quality) {
   root.add(halo);
 
   const shockMat = keep(new THREE.MeshBasicMaterial({
-    color: MINT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    color: GOLD, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
   }));
   const shock = new THREE.Mesh(keep(new THREE.RingGeometry(0.985, 1, 128)), shockMat);
   shock.visible = false;
@@ -283,9 +283,9 @@ export function createCubeRig(quality) {
   fill.position.set(-6, 0.5, 4);
   const top = new THREE.DirectionalLight('#e8fff4', 0.8);
   top.position.set(0.5, 6, -5);
-  const rim = new THREE.PointLight(MINT, 14, 14, 2);
+  const rim = new THREE.PointLight(GOLD, 14, 14, 2);
   rim.position.set(-2.6, 2.2, -3.2);
-  const pulse = new THREE.PointLight(MINT, 0, 10, 2);
+  const pulse = new THREE.PointLight(GOLD, 0, 10, 2);
   pulse.position.set(0, 0, 3.2);
   lights.add(ambient, hemi, key, fill, top, rim, pulse);
   root.add(lights);

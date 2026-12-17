@@ -22,7 +22,7 @@ export default function App() {
         toastOptions={{
           style: { background: palette.surfaceAlt, color: palette.text, border: `1px solid ${palette.border}`,
             borderRadius: 14, fontFamily: fonts.body },
-          success: { iconTheme: { primary: palette.mint, secondary: palette.ink } },
+          success: { iconTheme: { primary: palette.green, secondary: palette.ink } },
           error: { iconTheme: { primary: palette.red, secondary: palette.ink } },
         }}
       />

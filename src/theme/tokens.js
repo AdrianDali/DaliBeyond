@@ -1,8 +1,9 @@
 /**
  * Design tokens de Beyond 2027.
  *
- * Base: los mockups de B27 Pulse (07/12/2026). Fondo carbón, superficies grafito apenas
- * diferenciadas, verde menta como color de identidad y botones principales color hueso.
+ * Base: los mockups de B27 Pulse (07/12/2026) con la paleta institucional de Rennueva
+ * (15/12/2026). Fondo carbón, superficies grafito apenas diferenciadas, dorado como color de
+ * identidad (el del logo), verde institucional para lo que está bien y botones principales hueso.
  * Todo lo visual sale de aquí; los componentes no deben inventar colores, radios ni tiempos.
  */
 
@@ -15,16 +16,19 @@ export const palette = {
   surface: '#131718', // tarjetas
   surfaceAlt: '#181D1F', // hover de filas, tooltips, menús
   surfaceRaised: '#1D2325', // elementos sobre una tarjeta (chips, celdas destacadas)
-  surfaceSelected: '#14251C', // fila o ítem seleccionado / activo
+  surfaceSelected: '#211C13', // fila o ítem seleccionado / activo (grafito con tinte dorado)
 
   border: 'rgba(255, 255, 255, 0.08)',
   borderStrong: 'rgba(255, 255, 255, 0.16)',
   divider: 'rgba(255, 255, 255, 0.06)',
 
-  // Identidad
-  mint: '#5EDC97',
-  mintSoft: 'rgba(94, 220, 151, 0.12)',
-  mintDeep: '#2F8F5E',
+  // Identidad institucional
+  gold: '#E8C583', // identidad: marca, acentos, controles activos, foco, progreso
+  goldSoft: 'rgba(232, 197, 131, 0.12)', // fondos de chips e íconos sobre dorado
+  // Resplandores grandes de fondo: el dorado muy transparente sobre carbón se vuelve café, por eso
+  // va más tenue que goldSoft.
+  goldGlow: 'rgba(232, 197, 131, 0.07)',
+  green: '#93C92A', // estados positivos: correcto, en línea, aprobado, nivel verde
   yellow: '#FFD54F',
   orange: '#FF9F5A',
   red: '#F26B6B',
@@ -43,7 +47,7 @@ export const palette = {
   track: '#242A2D',
 };
 
-/** '#5EDC97' + 0.12 → 'rgba(94, 220, 151, 0.12)'. Acepta solo hex de 6 dígitos. */
+/** '#E8C583' + 0.12 → 'rgba(232, 197, 131, 0.12)'. Acepta solo hex de 6 dígitos. */
 export function hexAlpha(hex, alpha) {
   const value = hex.replace('#', '');
   const r = parseInt(value.slice(0, 2), 16);
@@ -63,7 +67,7 @@ const tone = (fg, bgAlpha = 0.12, borderAlpha = 0.32) => ({
  * Siempre se muestran con etiqueta o ícono además del color (WCAG 1.4.1).
  */
 export const status = {
-  success: tone(palette.mint), // correcto, en línea, aprobado
+  success: tone(palette.green), // correcto, en línea, aprobado
   warning: tone(palette.yellow), // advertencia, inestable, por revisar
   danger: tone(palette.red), // error, rechazado, fuera de línea
   info: tone(palette.blue), // información, contactado
@@ -75,7 +79,7 @@ export const status = {
 
 /** Colores de nivel que manda el backend (ResultBand.color y DimensionScore). */
 export const bandColors = {
-  GREEN: palette.mint,
+  GREEN: palette.green,
   YELLOW: palette.yellow,
   ORANGE: palette.orange,
   RED: palette.red,
@@ -83,7 +87,7 @@ export const bandColors = {
 
 /** Señales por pregunta (AnswerOption.status). */
 export const signalStyles = {
-  CONTROLLED: { color: palette.mint, label: 'Controlado' },
+  CONTROLLED: { color: palette.green, label: 'Controlado' },
   REVIEW: { color: palette.yellow, label: 'Revisar' },
   CRITICAL: { color: palette.red, label: 'Crítico' },
 };
@@ -98,7 +102,7 @@ export const severityColors = {
  * (gráficas, bitácora, encabezado de su tarjeta), nunca como color de estado.
  */
 export const stationColors = {
-  M01: palette.mint,
+  M01: palette.green,
   M02: palette.yellow,
   M03: palette.blue,
   M04: palette.orange,
@@ -158,7 +162,7 @@ export const transition = (props = ['background-color', 'border-color', 'color']
 
 /** Anillo de foco visible para teclado (WCAG 2.4.7). */
 export const focusRing = {
-  outline: `2px solid ${palette.mint}`,
+  outline: `2px solid ${palette.gold}`,
   outlineOffset: 2,
 };
 

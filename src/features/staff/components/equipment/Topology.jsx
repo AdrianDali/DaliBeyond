@@ -37,8 +37,8 @@ export default function Topology({ stations, screens, now }) {
           '@keyframes flow': { to: { strokeDashoffset: -32 } } }}>
         <defs>
           <radialGradient id="srv-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={palette.mint} stopOpacity="0.16" />
-            <stop offset="100%" stopColor={palette.mint} stopOpacity="0" />
+            <stop offset="0%" stopColor={palette.green} stopOpacity="0.16" />
+            <stop offset="100%" stopColor={palette.green} stopOpacity="0" />
           </radialGradient>
         </defs>
 
@@ -66,12 +66,12 @@ export default function Topology({ stations, screens, now }) {
         {screenNodes.map((sc) => {
           const on = UP.includes(sc.state);
           return <Link key={`ls-${sc.code}`} from={[SERVER.x + SERVER.w, H / 2]} to={[W - NODE.w - 30, sc.cy]} on={on} flowing={on}
-            color={palette.mint} unstable={sc.state === 'UNSTABLE'} />;
+            color={palette.green} unstable={sc.state === 'UNSTABLE'} />;
         })}
 
         {/* Servidor */}
         <circle cx={W / 2} cy={H / 2} r="130" fill="url(#srv-glow)" />
-        <rect x={SERVER.x} y={SERVER.y} width={SERVER.w} height={SERVER.h} rx="14" fill={palette.surfaceRaised} stroke={palette.mint} strokeOpacity="0.5" />
+        <rect x={SERVER.x} y={SERVER.y} width={SERVER.w} height={SERVER.h} rx="14" fill={palette.surfaceRaised} stroke={palette.green} strokeOpacity="0.5" />
         <text x={W / 2} y={H / 2 - 8} textAnchor="middle" fill={palette.text} fontSize="16" fontWeight="600">Servidor Beyond</text>
         <text x={W / 2} y={H / 2 + 16} textAnchor="middle" fill={palette.textMuted} fontSize="12">API · base de datos</text>
 
@@ -83,7 +83,7 @@ export default function Topology({ stations, screens, now }) {
         ))}
       </Box>
       <Stack direction="row" spacing={2.5} useFlexGap sx={{ flexWrap: 'wrap', px: 0.5, pt: 1 }}>
-        <Legend line={<line x1="0" y1="6" x2="28" y2="6" stroke={palette.mint} strokeWidth="2" />}>
+        <Legend line={<line x1="0" y1="6" x2="28" y2="6" stroke={palette.green} strokeWidth="2" />}>
           Conexión de red con el servidor (en movimiento: actividad real reciente)
         </Legend>
         <Legend line={<line x1="0" y1="6" x2="28" y2="6" stroke={palette.textMuted} strokeWidth="2" strokeDasharray="2 5" strokeLinecap="round" />}>

@@ -20,7 +20,7 @@ export default function FilterSelect({ label, value, options, onChange, defaultV
       sx={{
         minWidth: 0, height: 34, fontSize: type.small,
         backgroundColor: active ? palette.surfaceSelected : palette.bgElevated,
-        '& .MuiOutlinedInput-notchedOutline': { borderColor: active ? 'rgba(94,220,151,0.4)' : palette.border },
+        '& .MuiOutlinedInput-notchedOutline': { borderColor: active ? 'rgba(232,197,131,0.4)' : palette.border },
         '& .MuiSelect-select': { py: 0.5, pl: 1.25 },
       }}>
       {options.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}

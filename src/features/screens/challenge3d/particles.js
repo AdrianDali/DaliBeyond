@@ -101,7 +101,7 @@ export function createParticles(count, { half = 1, rMin = 2.2, rSpan = 3.4, heig
     uScale: { value: 1 },
     uPixel: { value: 1 },
     uEnergy: { value: 0 },
-    uColor: { value: new THREE.Color('#5EDC97') },
+    uColor: { value: new THREE.Color('#E8C583') },
     uOpacity: { value: 1 },
     uSize: { value: size },
   };

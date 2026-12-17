@@ -76,7 +76,7 @@ function Detail({ participant: p, onClose, onAccessLink }) {
               {p.phone && <ContactLine icon={<PhoneRoundedIcon />} href={`tel:${p.phone}`}>{p.phone}</ContactLine>}
               {!p.email && !p.phone && <Muted>Sin datos de contacto.</Muted>}
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center', pt: 0.5 }}>
-                <WhatsAppIcon sx={{ fontSize: 16, color: p.whatsapp_opt_in ? palette.mint : palette.textMuted }} />
+                <WhatsAppIcon sx={{ fontSize: 16, color: p.whatsapp_opt_in ? palette.green : palette.textMuted }} />
                 <Typography variant="caption" sx={{ color: palette.textSecondary }}>
                   {p.whatsapp_opt_in ? 'Aceptó recibir WhatsApp' : 'No aceptó WhatsApp: usa el código QR'}
                 </Typography>
@@ -251,7 +251,7 @@ function Journey({ participant: p, data }) {
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.25 }}>
         <Box sx={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: palette.track, overflow: 'hidden' }} aria-hidden>
           <m.div initial={{ scaleX: 0 }} animate={{ scaleX: total / steps.length }} transition={{ duration: 0.5, ease: [0, 0, 0, 1] }}
-            style={{ height: '100%', backgroundColor: palette.mint, transformOrigin: 'left' }} />
+            style={{ height: '100%', backgroundColor: palette.gold, transformOrigin: 'left' }} />
         </Box>
         <Typography variant="caption" sx={{ color: palette.textSecondary, ...tabular }}>{total} de {steps.length} pasos</Typography>
       </Stack>
@@ -266,7 +266,7 @@ function Journey({ participant: p, data }) {
               sx={{ alignItems: 'center', p: 1, borderRadius: `${radius.md}px`, minWidth: 0,
                 border: `1px solid ${tone ? tone.border : palette.border}`, backgroundColor: tone ? tone.bg : 'transparent' }}>
               <Box aria-hidden sx={{ width: 18, height: 18, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center',
-                backgroundColor: step.done ? palette.mint : 'transparent', color: palette.ink,
+                backgroundColor: step.done ? palette.green : 'transparent', color: palette.ink,
                 border: step.done ? 'none' : `1.5px ${step.loading ? 'dotted' : 'solid'} ${tone ? tone.fg : palette.borderStrong}` }}>
                 {step.done && <CheckRoundedIcon sx={{ fontSize: 13 }} />}
               </Box>

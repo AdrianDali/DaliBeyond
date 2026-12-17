@@ -235,7 +235,7 @@ function Funnel({ steps }) {
                 </Typography>
               )}
             </Stack>
-            <GrowBar value={share} min={0.015} delay={index * 0.05} color={index === 0 ? palette.textMuted : palette.mint}
+            <GrowBar value={share} min={0.015} delay={index * 0.05} color={index === 0 ? palette.textMuted : palette.gold}
               opacity={index === 0 ? 0.6 : 1 - index * 0.12} role="img"
               aria-label={`${step.label}: ${formatNumber(step.value)} personas${index > 0 ? `, ${formatPercent(step.value, top)} de los invitados` : ''}`} />
           </Box>
