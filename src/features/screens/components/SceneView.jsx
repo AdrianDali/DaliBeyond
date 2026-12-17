@@ -3,7 +3,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import { AnimatePresence, motion as m, useReducedMotion } from 'motion/react';
 
 import AnimatedNumber from '../../../components/motion/AnimatedNumber';
-import { palette } from '../../../theme/tokens';
+import { fonts, palette } from '../../../theme/tokens';
 import { CUBE_DEFAULTS, sceneMaterial, START_SEQUENCE_MS } from '../challenge3d/config';
 import { hasWebGL, initialQuality } from '../challenge3d/quality';
 import { activeStep, deriveChallengeState } from '../challenge3d/stateMachine';
@@ -481,7 +481,7 @@ function CubeBeacon() {
         <polygon points="100,18 172,58 100,98 28,58" fill="#1E3A2C" stroke={palette.mint} strokeWidth="2" strokeLinejoin="round" />
         <polygon points="28,58 100,98 100,182 28,142" fill="#142219" stroke={palette.mint} strokeWidth="2" strokeLinejoin="round" />
         <polygon points="172,58 100,98 100,182 172,142" fill="#0F1A14" stroke={palette.mint} strokeWidth="2" strokeLinejoin="round" />
-        <text x="100" y="64" textAnchor="middle" fill={palette.mint} fontSize="20" fontWeight="800" fontFamily="Roboto, sans-serif"
+        <text x="100" y="64" textAnchor="middle" fill={palette.mint} fontSize="20" fontWeight="800" fontFamily={fonts.body}
           transform="matrix(1 0.0 0 1 0 0)">B27</text>
         <g stroke={palette.mint} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.9">
           <path d="M 120 120 q 10 10 0 20" />

@@ -107,7 +107,8 @@ export const stationColors = {
 // ─── Tipografía ─────────────────────────────────────────────────────────────────────────────
 
 export const fonts = {
-  body: '"Roboto", "Helvetica Neue", Arial, sans-serif',
+  // Pila institucional de Rennueva: Poppins, Roboto, Arial, Helvetica, sans-serif.
+  body: '"Poppins", "Roboto", Arial, Helvetica, sans-serif',
   mono: '"SFMono-Regular", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, monospace',
 };
 

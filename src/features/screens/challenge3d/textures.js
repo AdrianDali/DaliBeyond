@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { fonts } from '../../../theme/tokens';
+
 /**
  * Grabados de las caras del cubo. Se dibujan una vez en un canvas 2D y se usan como textura de
  * las ventanas de vidrio de cada panel: rotan con la geometría y respetan su perspectiva.
@@ -12,7 +14,7 @@ import * as THREE from 'three';
 
 const SIZE = 1024;
 const C = SIZE / 2;
-const FONT = '"Inter", "Roboto", system-ui, sans-serif';
+const FONT = fonts.body;
 
 function canvasTexture(draw) {
   const canvas = document.createElement('canvas');
@@ -36,7 +38,11 @@ function canvasTexture(draw) {
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   // Repinta cuando la tipografía termina de cargar (la primera vez puede usar la de respaldo).
-  document.fonts?.ready.then(() => { paint(); texture.needsUpdate = true; });
+  // El canvas no pide por sí solo los pesos que usa: se cargan explícitamente.
+  const fontsReady = document.fonts
+    ? Promise.all(['600', '800'].map((w) => document.fonts.load(`${w} 64px ${FONT}`))).catch(() => {})
+    : null;
+  fontsReady?.then(() => { paint(); texture.needsUpdate = true; });
   return texture;
 }
 
