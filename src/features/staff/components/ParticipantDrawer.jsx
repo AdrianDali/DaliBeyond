@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Box, Button, Divider, Drawer, IconButton, Skeleton, Stack, Tooltip, Typography,
 } from '@mui/material';
@@ -8,6 +8,7 @@ import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
 import MailOutlineRoundedIcon from '@mui/icons-material/MailOutlineRounded';
 import PhoneRoundedIcon from '@mui/icons-material/PhoneRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import toast from 'react-hot-toast';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { staffApi } from '../../../api/staff';
@@ -18,6 +19,7 @@ import { bandColors, fonts, palette, radius, stationColors, status, tabular, typ
 import { formatDateTime, formatTime } from '../../../utils/format';
 import { shortTitle } from '../../guest/pulse';
 import { ASSESSMENT_STATUS, INTERACTION_STATUS, LEAD_STATUS, REGISTRATION_STATUS } from '../labels';
+import { useStaffAuth } from '../StaffAuth';
 import { useStaffData } from '../useStaffData';
 import StatusBadge from './StatusBadge';
 
@@ -28,6 +30,35 @@ export default function ParticipantDrawer({ participant, onClose, onAccessLink }
       slotProps={{ paper: { sx: { width: { xs: '100%', sm: 440 }, borderLeft: `1px solid ${palette.border}` } } }}>
       {participant && <Detail key={participant.id} participant={participant} onClose={onClose} onAccessLink={onAccessLink} />}
     </Drawer>
+  );
+}
+
+/** Enlace público que se graba en el cubo: abre la bienvenida y el registro. Es fijo; pedirlo otra vez da el mismo. */
+function CubeLink({ participant }) {
+  const { handleAuthError } = useStaffAuth();
+  const [url, setUrl] = useState(participant.cube_url);
+  const [loading, setLoading] = useState(false);
+
+  const create = async () => {
+    setLoading(true);
+    try {
+      setUrl((await staffApi.cubeLink(participant.id)).cube_url);
+    } catch (error) {
+      handleAuthError(error);
+      toast.error(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const copy = () => navigator.clipboard.writeText(url)
+    .then(() => toast.success('Enlace copiado'), () => toast.error('No se pudo copiar; selecciónalo manualmente.'));
+
+  if (!url) return <Button variant="ghost" size="small" onClick={create} disabled={loading}>Crear enlace</Button>;
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      <Typography variant="body2" sx={{ fontFamily: fonts.mono, fontSize: type.small, overflowWrap: 'anywhere', flex: 1 }}>{url}</Typography>
+      <Button variant="ghost" size="small" onClick={copy}>Copiar</Button>
+    </Stack>
   );
 }
 
@@ -92,6 +123,10 @@ function Detail({ participant: p, onClose, onAccessLink }) {
                 ? <Box component="span" sx={{ fontFamily: fonts.mono, letterSpacing: '0.04em' }}>{p.cube_code}</Box>
                 : 'Sin asignar'}
             </Row>
+          </Block>
+
+          <Block title="Enlace del cubo">
+            <CubeLink participant={p} />
           </Block>
 
           <Block title="B27 Pulse">

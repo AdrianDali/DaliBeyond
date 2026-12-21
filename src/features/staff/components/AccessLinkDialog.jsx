@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
@@ -67,6 +68,16 @@ function AccessLinkContent({ participant, onClose }) {
     }
   };
 
+  // Para mandarlo a mano por WhatsApp o correo.
+  const copyMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(`Hola, ${participant.full_name}. Este es tu acceso personal a Beyond 2027 de Rennueva: ${state.link.url}\n\nDesde ahí puedes hacer tus diagnósticos y ver tus resultados. El enlace es solo para ti; por favor no lo compartas.`);
+      toast.success('Mensaje copiado');
+    } catch {
+      toast.error('No se pudo copiar; copia el enlace manualmente.');
+    }
+  };
+
   if (state.step === 'ready') {
     const { link } = state;
     return (
@@ -75,7 +86,7 @@ function AccessLinkContent({ participant, onClose }) {
           <Stack spacing={2} sx={{ alignItems: 'center' }}>
             <Identity participant={participant} />
             <Typography variant="body2" sx={{ color: palette.textSecondary, textAlign: 'center' }}>
-              Pide al invitado que escanee el código con la cámara de su teléfono.
+              Pide al invitado que escanee el código, o copia el mensaje para mandárselo.
             </Typography>
             <Box component={m.div} variants={variants.pop} initial="hidden" animate="show"
               sx={{ p: 2, backgroundColor: '#fff', borderRadius: `${radius.lg}px`, width: '100%', maxWidth: 296 }}
@@ -107,6 +118,7 @@ function AccessLinkContent({ participant, onClose }) {
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 'calc(20px + env(safe-area-inset-bottom))' }}>
+          <Button variant="ghost" onClick={copyMessage} startIcon={<ChatOutlinedIcon />} fullWidth>Copiar mensaje</Button>
           <Button variant="bone" onClick={onClose} fullWidth>Listo</Button>
         </DialogActions>
       </>
@@ -121,7 +133,7 @@ function AccessLinkContent({ participant, onClose }) {
           <Identity participant={participant} align="left" />
           <Typography variant="body2" sx={{ color: palette.textSecondary }}>
             Se generará un enlace personal nuevo para <Box component="b" sx={{ color: palette.text }}>{participant.full_name}</Box>
-            {participant.company ? ` (${participant.company})` : ''}. Úsalo cuando el invitado no recibió su WhatsApp.
+            {participant.company ? ` (${participant.company})` : ''}. Abre sus diagnósticos y resultados.
           </Typography>
           <Typography variant="body2" sx={{ color: palette.textSecondary }}>
             Los enlaces que ya tenga siguen funcionando.

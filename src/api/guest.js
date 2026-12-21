@@ -16,6 +16,8 @@ client.interceptors.request.use((config) => {
 const data = (promise) => promise.then((r) => r.data);
 
 export const guestApi = {
+  cube: (code) => data(client.get(`/cubes/${code}/`)),
+  registerCube: (code, body) => data(client.post(`/cubes/${code}/`, body)),
   me: () => data(client.get('/guest/me/')),
   questionnaire: (slug) => data(client.get(`/guest/questionnaires/${slug}/`)),
   answer: (slug, question, option) => data(client.put(`/guest/questionnaires/${slug}/answers/${question}/`, { option })),

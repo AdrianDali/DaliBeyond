@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 
 import { LoadingState } from '../components/ui';
 import { GuestProvider } from '../features/guest/GuestContext';
+import CubePage from '../features/guest/pages/CubePage';
 import FeedbackPage from '../features/guest/pages/FeedbackPage';
 import HomePage from '../features/guest/pages/HomePage';
 import InterestPage from '../features/guest/pages/InterestPage';
@@ -24,6 +25,7 @@ const StaffRoot = lazy(() => import('../features/staff/StaffRoot'));
  *   guardan el token y llevan a /b27/… (sin token en la URL).
  * - Pantallas: /screen/:code
  * - Staff: /staff/…
+ * - Cubo: /:code (enlace público grabado en el cubo; bienvenida y registro)
  */
 export default function AppRoutes() {
   return (
@@ -53,6 +55,7 @@ export default function AppRoutes() {
         <Route path="/screen/:code" element={<ScreenPage />} />
         <Route path="/staff/*" element={<StaffRoot />} />
 
+        <Route path="/:code" element={<CubePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>

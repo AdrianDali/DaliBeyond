@@ -65,6 +65,7 @@ export const staffApi = {
   participants: (params) => data(client.get('/staff/participants/', { params })),
   accessLink: (id) => data(client.post(`/staff/participants/${id}/access-link/`)),
 
+  cubeLink: (id) => data(client.post(`/staff/participants/${id}/cube-link/`)),
   logs: (params) => data(client.get('/staff/logs/', { params })),
 
   feedback: (params) => data(client.get('/staff/feedback/', { params })),
