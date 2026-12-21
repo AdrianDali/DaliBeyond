@@ -11,6 +11,7 @@ import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
 import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
@@ -63,12 +64,16 @@ const NAV = [
   {
     group: 'Administración',
     items: [
+      { to: '/staff/bitacora', label: 'Bitácora', icon: <ReceiptLongOutlinedIcon />, superuser: true },
       { href: ADMIN_URL, label: 'Django Admin', icon: <AdminPanelSettingsOutlinedIcon />, external: true },
     ],
   },
 ];
 
 const MODULES = NAV.flatMap((section) => section.items.filter((i) => !i.external).map((i) => ({ ...i, group: section.group })));
+
+/** Los módulos `superuser` solo se ofrecen a superusuarios (la API también lo exige). */
+const visibleTo = (user) => (item) => !item.superuser || Boolean(user?.is_superuser);
 
 const isActive = (item, pathname) => (item.end
   ? pathname.replace(/\/$/, '') === item.to
@@ -92,6 +97,8 @@ export default function StaffLayout() {
   // En tablet horizontal arranca colapsado para dar espacio al contenido; luego manda la preferencia.
   const [collapsed, setCollapsed] = useState(() => readCollapsed(!wide));
   const { pathname } = useLocation();
+  const { user } = useStaffAuth();
+  const modules = useMemo(() => MODULES.filter(visibleTo(user)), [user]);
 
   // Ctrl/Cmd + K abre la paleta desde cualquier lugar del panel.
   useEffect(() => {
@@ -174,7 +181,7 @@ export default function StaffLayout() {
       </Box>
 
       {!desktop && <MobileNav pathname={pathname} />}
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} modules={MODULES} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} modules={modules} />
     </StaffBadgesProvider>
   );
 }
@@ -209,6 +216,7 @@ function BrandMark({ size = 28 }) {
 
 function Sidebar({ collapsed, pathname, onNavigate, onToggle, onSearch }) {
   const badges = useStaffBadges();
+  const { user } = useStaffAuth();
 
   return (
     <Stack sx={{ height: '100%' }}>
@@ -251,7 +259,7 @@ function Sidebar({ collapsed, pathname, onNavigate, onToggle, onSearch }) {
                 {section.group}
               </ListSubheader>
             )}>
-            {section.items.map((item) => (
+            {section.items.filter(visibleTo(user)).map((item) => (
               <NavItem key={item.label} item={item} collapsed={collapsed} onNavigate={onNavigate}
                 active={!item.external && isActive(item, pathname)}
                 count={item.badge ? badges[item.badge.key] : 0} />
@@ -350,7 +358,9 @@ function NavItem({ item, collapsed, count, active, onNavigate }) {
 function MobileNav({ pathname }) {
   const badges = useStaffBadges();
   const navigate = useNavigate();
-  const current = MODULES.find((item) => isActive(item, pathname))?.to ?? false;
+  // La bitácora no tiene lugar en la barra: se abre desde el menú lateral.
+  const items = MODULES.filter((item) => !item.superuser);
+  const current = items.find((item) => isActive(item, pathname))?.to ?? false;
   return (
     <Paper component="nav" aria-label="Módulos" square sx={{
       position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, borderWidth: '1px 0 0', pb: 'env(safe-area-inset-bottom)',
@@ -358,7 +368,7 @@ function MobileNav({ pathname }) {
     }}>
       <BottomNavigation showLabels value={current} onChange={(_, to) => navigate(to)}
         sx={{ height: BOTTOM_NAV, backgroundColor: 'transparent' }}>
-        {MODULES.map((item) => {
+        {items.map((item) => {
           const count = item.badge ? badges[item.badge.key] : 0;
           return (
             <BottomNavigationAction key={item.to} value={item.to} label={item.short}

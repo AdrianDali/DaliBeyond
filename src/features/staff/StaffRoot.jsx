@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage';
 import EquipmentPage from './pages/EquipmentPage';
 import LeadsPage from './pages/LeadsPage';
 import LoginPage from './pages/LoginPage';
+import LogsPage from './pages/LogsPage';
 import ModerationPage from './pages/ModerationPage';
 import ParticipantsPage from './pages/ParticipantsPage';
 
@@ -21,6 +22,7 @@ export default function StaffRoot() {
           <Route path="moderacion" element={<ModerationPage />} />
           <Route path="leads" element={<LeadsPage />} />
           <Route path="equipos" element={<EquipmentPage />} />
+          <Route path="bitacora" element={<LogsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/staff" replace />} />
       </Routes>

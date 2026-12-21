@@ -46,6 +46,26 @@ export const INTERACTION_STATUS = {
   ERROR: entry('Error', 'danger'),
 };
 
+/** Acciones de la bitácora (audit.AuditEntry.action). */
+export const LOG_ACTION = {
+  CUBE_OPENED: 'Abrió el enlace del cubo',
+  CUBE_REGISTERED: 'Se registró desde su cubo',
+  CUBE_INVALID: 'Código de cubo inválido',
+  LINK_OPENED: 'Entró con su enlace privado',
+  LINK_INVALID: 'Enlace privado inválido',
+  LOGIN: 'Inició sesión',
+  LOGIN_FAILED: 'Inicio de sesión fallido',
+  LOGOUT: 'Cerró sesión',
+  ADMIN_ADD: 'Creó en el Admin',
+  ADMIN_CHANGE: 'Modificó en el Admin',
+  ADMIN_DELETE: 'Borró en el Admin',
+  ACCESS_LINK_ISSUED: 'Generó enlace privado',
+  CUBE_LINK_CREATED: 'Creó enlace de cubo',
+  FEEDBACK_MODERATED: 'Moderó un comentario',
+  LEAD_UPDATED: 'Actualizó un lead',
+  SERVER_ERROR: 'Error del servidor',
+};
+
 /** Estados de lectura que cuentan como incidencia en el centro de operaciones. */
 export const INTERACTION_ISSUES = ['UNKNOWN_CREDENTIAL', 'REVOKED_CREDENTIAL', 'INACTIVE', 'ERROR'];
 
