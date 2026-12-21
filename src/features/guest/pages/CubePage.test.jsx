@@ -35,6 +35,15 @@ describe('CubePage', () => {
       email: 'ana@l.mx', last_name: 'López', privacy_accepted: true, whatsapp_opt_in: false }));
   });
 
+  it('sin aviso de privacidad publicado no pide aceptarlo', async () => {
+    vi.spyOn(guestApi, 'cube').mockResolvedValue({ first_name: 'Ana', last_name: 'López', full_name: 'Ana López',
+      company: 'Lumen', registration: 'OPEN', event: null, privacy_url: '' });
+    open('/JgrK7M2QXA');
+    expect(await screen.findByLabelText(/Nombre/)).toHaveValue('Ana');
+    expect(screen.getByLabelText(/Empresa/)).toHaveValue('Lumen');
+    expect(screen.queryByText(/aviso de privacidad/)).toBeNull();
+  });
+
   it('un código desconocido muestra "no encontrado"', async () => {
     vi.spyOn(guestApi, 'cube').mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND' }));
     const { container } = open('/NOEXISTE99');

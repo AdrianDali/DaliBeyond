@@ -39,10 +39,13 @@ function CubeWelcome({ code }) {
         <Typography variant="h3" component="h1" sx={{ lineHeight: 1.15, overflowWrap: 'anywhere' }}>
           Te damos la bienvenida, <span style={{ color: palette.gold }}>{data.first_name}</span>
         </Typography>
-        <Panel>
-          <Typography sx={{ fontWeight: 500 }}>{data.full_name}</Typography>
-          {data.company && <Typography color="text.secondary">{data.company}</Typography>}
-        </Panel>
+        {/* Con el registro abierto, estos datos ya van en el formulario. */}
+        {data.registration !== 'OPEN' && (
+          <Panel>
+            <Typography sx={{ fontWeight: 500 }}>{data.full_name}</Typography>
+            {data.company && <Typography color="text.secondary">{data.company}</Typography>}
+          </Panel>
+        )}
         {data.event && data.registration !== 'CLOSED' && (
           <Typography color="text.secondary">
             {data.event.name} · {formatDate(data.event.starts_at)}{data.event.venue && ` · ${data.event.venue}`}

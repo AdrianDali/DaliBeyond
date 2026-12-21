@@ -41,26 +41,34 @@ export default function CubeRegistration({ code, cube, onDone }) {
 
   return (
     <Stack spacing={2.5} component="form" onSubmit={submit} noValidate>
-      <Panel title="Confirma tu asistencia">
+      <Panel title="Completa tu registro">
         <Stack spacing={2.25}>
           <TextField label="Nombre" required autoComplete="given-name" {...field('first_name')} />
           <TextField label="Apellidos" required autoComplete="family-name" {...field('last_name')} />
+          {/* La empresa la define Rennueva: se comparte entre invitados y no se edita aquí. */}
+          {cube.company && <TextField label="Empresa" value={cube.company} disabled />}
           <TextField label="Correo" type="email" required autoComplete="email" {...field('email')} />
           <TextField label="Teléfono" type="tel" autoComplete="tel" required={form.whatsapp_opt_in} {...field('phone')}
             helperText={fieldError(error, 'phone') || '10 dígitos, o con + y lada si no es de México'} />
           <TextField label="Cargo (opcional)" autoComplete="organization-title" {...field('job_title')} />
           <FormControlLabel sx={{ alignItems: 'flex-start' }} control={check('whatsapp_opt_in')}
             label={<Typography variant="body2">Quiero recibir por WhatsApp mis accesos y resultados de Beyond 2027 (opcional).</Typography>} />
-          <div>
-            <FormControlLabel sx={{ alignItems: 'flex-start' }} control={check('privacy_accepted')}
-              label={(
-                <Typography variant="body2">
-                  Leí y acepto el{' '}
-                  <Link href={cube.privacy_url} target="_blank" rel="noopener noreferrer">aviso de privacidad</Link>.
-                </Typography>
-              )} />
-            {fieldError(error, 'privacy_accepted') && <FormHelperText error>{fieldError(error, 'privacy_accepted')}</FormHelperText>}
-          </div>
+          {cube.privacy_url ? (
+            <div>
+              <FormControlLabel sx={{ alignItems: 'flex-start' }} control={check('privacy_accepted')}
+                label={(
+                  <Typography variant="body2">
+                    Leí y acepto el{' '}
+                    <Link href={cube.privacy_url} target="_blank" rel="noopener noreferrer">aviso de privacidad</Link>.
+                  </Typography>
+                )} />
+              {fieldError(error, 'privacy_accepted') && <FormHelperText error>{fieldError(error, 'privacy_accepted')}</FormHelperText>}
+            </div>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              Rennueva usará estos datos para organizar tu participación en Beyond 2027.
+            </Typography>
+          )}
         </Stack>
       </Panel>
       <Button type="submit" variant="bone" size="large" fullWidth disabled={sending}>
